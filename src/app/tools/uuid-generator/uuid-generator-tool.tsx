@@ -7,11 +7,18 @@ import {
   RefreshCw,
   Globe,
   List,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ToolDetailHeader } from "@/components/tool-detail-header";
+import {
+  useCopy,
+  WorkbenchShell,
+  WorkbenchToolbar,
+  WorkbenchPanel,
+  WorkbenchAbout,
+} from "@/components/workbench";
 
 // ── UUID generators ────────────────────────────────────────────────
 
@@ -80,7 +87,6 @@ interface VersionConfig {
   label: string;
   subtitle: string;
   badge: string;
-  badgeClass: string;
   description: string;
   fields: { label: string; value: string }[];
   generate: () => string;
@@ -91,7 +97,6 @@ const versions: Record<UUIDVersion, VersionConfig> = {
     label: "UUID v1",
     subtitle: "Time-based",
     badge: "Version 1",
-    badgeClass: "bg-red-50 text-[#c5030c] border-red-100 dark:bg-red-950/30 dark:text-red-400",
     description: "UUID v1 encodes the current timestamp (100-nanosecond intervals since Oct 15, 1582) plus a clock sequence and simulated MAC node.",
     fields: [
       { label: "Based on", value: "Timestamp + node" },
@@ -105,7 +110,6 @@ const versions: Record<UUIDVersion, VersionConfig> = {
     label: "UUID v4",
     subtitle: "Random",
     badge: "Version 4",
-    badgeClass: "bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-950/30 dark:text-blue-400",
     description: "UUID v4 is 122 bits of cryptographically random data. No time or identity info is embedded.",
     fields: [
       { label: "Based on", value: "Random bits" },
@@ -119,7 +123,6 @@ const versions: Record<UUIDVersion, VersionConfig> = {
     label: "UUID v7",
     subtitle: "Unix time",
     badge: "Version 7",
-    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400",
     description: "UUID v7 uses a Unix millisecond timestamp as the most-significant 48 bits, making UUIDs lexicographically sortable.",
     fields: [
       { label: "Based on", value: "Unix ms timestamp" },
@@ -133,7 +136,6 @@ const versions: Record<UUIDVersion, VersionConfig> = {
     label: "Nil UUID",
     subtitle: "Empty",
     badge: "Nil / Empty",
-    badgeClass: "bg-muted text-muted-foreground border-border",
     description: "The Nil UUID is a special-case UUID where all 128 bits are zero. Used as a sentinel or null value.",
     fields: [
       { label: "Value", value: "All zeros" },
@@ -150,54 +152,25 @@ const VERSION_KEYS: UUIDVersion[] = ["v1", "v4", "v7", "nil"];
 export default function UUIDGeneratorTool() {
   const [activeVersion, setActiveVersion] = useState<UUIDVersion>("v4");
   const [uuid, setUuid] = useState<string>(() => versions.v4.generate());
-  const [copied, setCopied] = useState(false);
   const [bulkCount, setBulkCount] = useState(5);
   const [bulkList, setBulkList] = useState<string[]>([]);
   const [copiedBulkIndex, setCopiedBulkIndex] = useState<number | null>(null);
-  const [copiedAll, setCopiedAll] = useState(false);
+
+  const [copied, copy] = useCopy(uuid);
+  const [allCopied, copyAll] = useCopy(bulkList.join("\n"));
 
   const config = versions[activeVersion];
 
   const handleSelectVersion = useCallback((v: UUIDVersion) => {
     setActiveVersion(v);
     setUuid(versions[v].generate());
-    setCopied(false);
     setBulkList([]);
     setCopiedBulkIndex(null);
-    setCopiedAll(false);
   }, []);
 
   const handleRegenerate = useCallback(() => {
     setUuid(versions[activeVersion].generate());
-    setCopied(false);
   }, [activeVersion]);
-
-  const handleCopy = useCallback(async () => {
-    if (!uuid) return;
-    try {
-      await navigator.clipboard.writeText(uuid);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = uuid;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  }, [uuid]);
-
-  const handleGenerateBulk = useCallback(() => {
-    const list = Array.from({ length: bulkCount }, () =>
-      versions[activeVersion].generate()
-    );
-    setBulkList(list);
-    setCopiedBulkIndex(null);
-    setCopiedAll(false);
-  }, [activeVersion, bulkCount]);
 
   const handleCopyBulkItem = useCallback(async (val: string, index: number) => {
     if (!val) return;
@@ -217,156 +190,143 @@ export default function UUIDGeneratorTool() {
     }
   }, []);
 
-  const handleCopyAll = useCallback(async () => {
-    if (!bulkList.length) return;
-    const text = bulkList.join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedAll(true);
-      setTimeout(() => setCopiedAll(false), 2000);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-      setCopiedAll(true);
-      setTimeout(() => setCopiedAll(false), 2000);
-    }
-  }, [bulkList]);
+  const handleGenerateBulk = useCallback(() => {
+    const list = Array.from({ length: bulkCount }, () =>
+      versions[activeVersion].generate()
+    );
+    setBulkList(list);
+    setCopiedBulkIndex(null);
+  }, [activeVersion, bulkCount]);
 
   return (
-
-
-
-    <div className="space-y-3">
-      <ToolDetailHeader
-        title="UUID Generator"
-        description="Generate universally unique identifiers — v1, v4, v7, and Nil"
-        icon={Globe}
-      />
-
-      {/* Version Tabs - Always render buttons, server and client same */}
-      <div className="flex flex-wrap gap-2">
-        {VERSION_KEYS.map((v) => (
-          <button
-            key={v}
-            onClick={() => handleSelectVersion(v)}
-            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${activeVersion === v
-              ? "border-[#c5030c]/30 bg-[#c5030c]/5 text-[#c5030c] dark:border-[#c5030c]/40 dark:bg-[#c5030c]/10"
-              : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-              }`}
-          >
-            {versions[v].label}
-            <span className="text-[11px] opacity-60">{versions[v].subtitle}</span>
-          </button>
-        ))}
-      </div>
-
+    <WorkbenchShell
+      title="UUID Generator"
+      description="Generate universally unique identifiers — v1, v4, v7, and Nil"
+      icon={Globe}
+      badges={
+        <span className="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <ShieldCheck className="size-3 text-[#c5030c]" />
+          100% client-side
+        </span>
+      }
+      toolbar={
+        <WorkbenchToolbar
+          left={
+            <>
+              {VERSION_KEYS.map((v) => (
+                <button
+                  key={v}
+                  onClick={() => handleSelectVersion(v)}
+                  className={`h-7 rounded-lg border px-2.5 text-xs font-medium transition-colors ${activeVersion === v
+                    ? "border-[#c5030c]/30 bg-[#c5030c]/5 text-[#c5030c] dark:border-[#c5030c]/40 dark:bg-[#c5030c]/10"
+                    : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                    }`}
+                >
+                  {versions[v].label}
+                  <span className="ml-1 text-[10px] opacity-60">{versions[v].subtitle}</span>
+                </button>
+              ))}
+            </>
+          }
+          right={
+            <button
+              type="button"
+              onClick={handleRegenerate}
+              title="Regenerate UUID"
+              aria-label="Regenerate UUID"
+              className="flex size-7 items-center justify-center rounded-md border border-border/60 bg-background text-foreground transition-colors hover:bg-muted"
+            >
+              <RefreshCw className="size-3.5" />
+            </button>
+          }
+        />
+      }
+    >
       {/* Main Display */}
-      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${config.badgeClass}`}>
-              {config.badge}
-            </span>
-          </div>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={handleRegenerate}
-            className="h-7 gap-1.5 px-2 text-xs text-[#c5030c] hover:text-[#c5030c]"
+      <WorkbenchPanel
+        title={config.badge}
+        meta={config.description}
+        actions={
+          <button
+            type="button"
+            onClick={() => void copy()}
+            title={copied ? "Copied!" : "Copy UUID"}
+            aria-label={copied ? "Copied UUID" : "Copy UUID"}
+            className="flex size-7 items-center justify-center rounded-md border border-border/60 bg-background text-foreground transition-colors hover:bg-muted"
           >
-            <RefreshCw className="size-3" />
-            Regenerate
-          </Button>
-        </div>
-
+            {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+          </button>
+        }
+      >
         <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-3">
           <span className="flex-1 select-all break-all font-mono text-base font-semibold tracking-wide sm:text-lg">
             {uuid || "—"}
           </span>
-          <Button
-            variant="secondary"
-            size="icon"
-            onClick={handleCopy}
-            disabled={!uuid}
-            title={copied ? "Copied!" : "Copy UUID"}
-            className="shrink-0"
-          >
-            {copied ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-          </Button>
         </div>
-      </div>
+      </WorkbenchPanel>
 
       {/* Bulk Generator */}
-      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
-        <h2 className="text-sm font-semibold">Bulk Generate</h2>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="bulk-count" className="text-sm font-medium">Number of UUIDs</Label>
-            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-              {bulkCount}
-            </Badge>
-          </div>
-          <input
-            id="bulk-count"
-            type="range"
-            min={1}
-            max={20}
-            value={bulkCount}
-            onChange={(e) => setBulkCount(Number(e.target.value))}
-            className="h-2 w-full cursor-pointer appearance-none rounded-full bg-muted [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#c5030c] [&::-webkit-slider-thumb]:shadow-sm"
-          />
-          <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
-            <span>1</span>
-            <span>20</span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleGenerateBulk}
-            className="gap-1.5 text-xs"
-          >
-            <List className="size-3.5" />
-            Generate {bulkCount} UUIDs
-          </Button>
-          {bulkList.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleCopyAll}
-              className="text-xs font-medium text-[#c5030c] hover:text-[#c5030c]"
-            >
-              {copiedAll ? "✓ Copied!" : "Copy all"}
-            </Button>
-          )}
-        </div>
-
-        {bulkList.length > 0 && (
+      <WorkbenchPanel title="Bulk Generate" meta={bulkList.length > 0 ? `${bulkList.length} items` : undefined}>
+        <div className="space-y-2.5">
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <span className="text-xs font-medium text-muted-foreground">Generated UUIDs</span>
-              <span className="text-xs text-muted-foreground">{bulkList.length} items</span>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="bulk-count" className="text-xs font-medium">Number of UUIDs</Label>
+              <Badge variant="secondary" className="h-5 font-mono text-[11px] tabular-nums">
+                {bulkCount}
+              </Badge>
             </div>
-            <ul className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+            <input
+              id="bulk-count"
+              type="range"
+              min={1}
+              max={20}
+              value={bulkCount}
+              onChange={(e) => setBulkCount(Number(e.target.value))}
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-muted [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#c5030c] [&::-webkit-slider-thumb]:shadow-sm"
+            />
+            <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
+              <span>1</span>
+              <span>20</span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleGenerateBulk}
+              className="h-7 gap-1.5 text-xs"
+            >
+              <List className="size-3.5" />
+              Generate {bulkCount} UUIDs
+            </Button>
+            {bulkList.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void copyAll()}
+                className="h-7 px-2 text-xs font-medium text-[#c5030c] hover:text-[#c5030c]"
+              >
+                {allCopied ? "✓ Copied!" : "Copy all"}
+              </Button>
+            )}
+          </div>
+
+          {bulkList.length > 0 && (
+            <ul className="max-h-40 space-y-1 overflow-y-auto pr-1">
               {bulkList.map((id, i) => (
                 <li
                   key={i}
-                  className="flex items-center gap-2 rounded-lg bg-muted/30 border border-border/50 px-2.5 py-1.5 hover:bg-muted/50 transition-colors"
+                  className="flex items-center gap-2 rounded-lg border border-border/50 bg-muted/30 px-2 py-1 transition-colors hover:bg-muted/50"
                 >
-                  <span className="flex-1 select-all font-mono text-[12px] text-muted-foreground break-all">
+                  <span className="flex-1 select-all break-all font-mono text-xs text-muted-foreground">
                     {id}
                   </span>
                   <button
-                    onClick={() => handleCopyBulkItem(id, i)}
-                    className="shrink-0 p-1 rounded-md hover:bg-muted transition-colors"
+                    onClick={() => void handleCopyBulkItem(id, i)}
+                    className="shrink-0 rounded-md p-1 transition-colors hover:bg-muted"
                     title="Copy UUID"
+                    aria-label={`Copy UUID ${i + 1}`}
                   >
                     {copiedBulkIndex === i ? (
                       <Check className="size-3.5 text-emerald-500" />
@@ -377,48 +337,15 @@ export default function UUIDGeneratorTool() {
                 </li>
               ))}
             </ul>
-          </div>
-        )}
-      </div>
-
-      {/* About Section */}
-      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
-        <h2 className="text-sm font-semibold">About {config.badge}</h2>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {config.description}
-        </p>
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {config.fields.map((f) => (
-            <div
-              key={f.label}
-              className="rounded-lg bg-muted/30 border border-border/50 px-2.5 py-2 space-y-1"
-            >
-              <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                {f.label}
-              </p>
-              <p className="text-xs font-semibold text-foreground">
-                {f.value}
-              </p>
-            </div>
-          ))}
+          )}
         </div>
+      </WorkbenchPanel>
 
-        <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-border/50">
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            RFC 4122
-          </Badge>
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            RFC 9562
-          </Badge>
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            Web Crypto API
-          </Badge>
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            Client-side Only
-          </Badge>
-        </div>
-      </div>
-    </div>
+      <WorkbenchAbout
+        title={`About ${config.badge}`}
+        columns={config.fields.map((f) => [f.label, f.value])}
+        badges={["RFC 4122", "RFC 9562", "Web Crypto API", "Client-side Only"]}
+      />
+    </WorkbenchShell>
   );
 }

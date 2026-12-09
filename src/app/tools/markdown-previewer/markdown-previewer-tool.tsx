@@ -2,20 +2,25 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
-  Check,
-  Copy,
   Download,
   Eye,
   FileText,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
 import { marked } from "marked";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ToolDetailHeader } from "@/components/tool-detail-header";
+import { Badge } from "@/components/ui/badge";
+import {
+  WorkbenchShell,
+  WorkbenchToolbar,
+  WorkbenchPanel,
+  WorkbenchCopyButton,
+  Stat,
+} from "@/components/workbench";
 
 const sampleMarkdown = `# Markdown Previewer
 
@@ -79,7 +84,6 @@ function sanitizeRenderedHtml(html: string): string {
 
 export function MarkdownPreviewerTool() {
   const [markdown, setMarkdown] = useState(sampleMarkdown);
-  const [copied, setCopied] = useState(false);
 
   const rawHtml = useMemo(() => {
     const source = markdown.trim().length > 0 ? markdown : "_Nothing to preview yet._";
@@ -98,25 +102,6 @@ export function MarkdownPreviewerTool() {
     () => false
   );
   const renderedHtml = mounted ? sanitizeRenderedHtml(rawHtml) : rawHtml;
-
-  const handleCopyMarkdown = async () => {
-    if (!markdown) return;
-
-    try {
-      await navigator.clipboard.writeText(markdown);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = markdown;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
 
   const handleClear = () => {
     setMarkdown("");
@@ -159,70 +144,77 @@ export function MarkdownPreviewerTool() {
   };
 
   return (
-    <div className="space-y-3">
-      <ToolDetailHeader
-        title="Markdown Previewer"
-        description="Write Markdown and see the rendered output in real-time"
-        icon={FileText}
-      />
-
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border/50 bg-card/80 backdrop-blur px-3 py-2.5 sm:justify-end">
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={handleLoadSample}
-          className="h-6 gap-1 px-1.5 text-xs text-[#c5030c] hover:text-[#c5030c]"
-        >
-          <Sparkles className="size-3" />
-          Load sample
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={handleFileUpload}
-          title="Upload markdown file"
-        >
-          <Upload className="size-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={handleDownload}
-          title="Download markdown"
-          disabled={!markdown.trim()}
-        >
-          <Download className="size-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={handleCopyMarkdown}
-          title="Copy markdown"
-          disabled={!markdown.trim()}
-        >
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={handleClear}
-          title="Clear markdown"
-          disabled={!markdown}
-        >
-          <Trash2 className="size-3.5" />
-        </Button>
-      </div>
-
+    <WorkbenchShell
+      title="Markdown Previewer"
+      description="Write Markdown and see the rendered output in real-time"
+      icon={FileText}
+      badges={
+        <>
+          <Badge variant="secondary" className="gap-1">
+            <ShieldCheck className="size-3" />
+            100% client-side
+          </Badge>
+          <Stat label="Input" value={markdown.length.toLocaleString("en-US")} />
+        </>
+      }
+      toolbar={
+        <WorkbenchToolbar
+          right={
+            <>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={handleLoadSample}
+                className="h-6 gap-1 px-1.5 text-xs text-[#c5030c] hover:text-[#c5030c]"
+              >
+                <Sparkles className="size-3" />
+                Load sample
+              </Button>
+              <span className="hidden h-4 w-px bg-border sm:block" aria-hidden />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleFileUpload}
+                title="Upload markdown file"
+                aria-label="Upload markdown file"
+              >
+                <Upload className="size-3.5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleDownload}
+                title="Download markdown"
+                aria-label="Download markdown"
+                disabled={!markdown.trim()}
+              >
+                <Download className="size-3.5" />
+              </Button>
+              <WorkbenchCopyButton
+                text={markdown}
+                label="markdown"
+                className="border-transparent bg-transparent hover:bg-muted disabled:opacity-50"
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleClear}
+                title="Clear markdown"
+                aria-label="Clear markdown"
+                disabled={!markdown}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </>
+          }
+        />
+      }
+    >
       <div className="grid gap-3 xl:gap-4 lg:grid-cols-2 items-start">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="markdown-input" className="text-sm font-medium">
-              Markdown Input
-            </Label>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {markdown.length.toLocaleString("en-US")} chars
-            </span>
-          </div>
+        <WorkbenchPanel
+          title="Markdown Input"
+          meta={`${markdown.length.toLocaleString("en-US")} chars`}
+        >
           <Textarea
             id="markdown-input"
             value={markdown}
@@ -231,21 +223,22 @@ export function MarkdownPreviewerTool() {
             className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] resize-y font-mono text-sm leading-relaxed"
             spellCheck={false}
           />
-        </div>
+        </WorkbenchPanel>
 
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Eye className="size-4 text-muted-foreground" />
-            <Label className="text-sm font-medium">Live Preview</Label>
-          </div>
-          <div className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] rounded-md border border-border bg-background px-3 py-2.5">
+        <WorkbenchPanel
+          title="Live Preview"
+          actions={
+            <Eye className="size-3.5 text-muted-foreground" aria-hidden />
+          }
+        >
+          <div className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] rounded-md bg-background">
             <article
               className="text-sm leading-relaxed text-foreground [&_a]:text-[#c5030c] [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mt-0 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-5 [&_h3]:text-lg [&_h3]:font-semibold [&_hr]:my-4 [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_ul]:list-disc [&_ul]:pl-5"
               dangerouslySetInnerHTML={{ __html: renderedHtml }}
             />
           </div>
-        </div>
+        </WorkbenchPanel>
       </div>
-    </div>
+    </WorkbenchShell>
   );
 }

@@ -61,7 +61,10 @@ export default function RootLayout({
           <main className="flex-1">{children}</main>
           <footer className="border-t border-border/50 py-6">
             <div className="mx-auto max-w-5xl px-4 sm:px-6">
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="text-center text-xs font-medium text-foreground/70">
+                Privacy-first · Runs offline · MIT
+              </p>
+              <p className="mt-1 text-center text-xs text-muted-foreground">
                 Built with ❤️ — All tools run entirely in your browser. No data
                 is sent to any server.
               </p>

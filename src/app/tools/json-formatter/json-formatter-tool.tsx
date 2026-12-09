@@ -2,19 +2,18 @@
 
 import { useState, useCallback } from "react";
 import {
-  Copy,
-  Check,
   Trash2,
   Braces,
   Download,
   Upload,
-  AlertCircle,
+  ShieldCheck,
   Minimize2,
   Maximize2,
   Code,
   FileJson,
   Sparkles,
   CheckCircle2,
+  XCircle,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +21,15 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/components/theme-provider";
 import Editor from "@monaco-editor/react";
-import { ToolDetailHeader } from "@/components/tool-detail-header";
+import {
+  WorkbenchShell,
+  WorkbenchToolbar,
+  WorkbenchPanel,
+  WorkbenchCopyButton,
+  WorkbenchError,
+  WorkbenchAbout,
+  Stat,
+} from "@/components/workbench";
 
 type IndentType = "2" | "4" | "tab";
 
@@ -30,7 +37,6 @@ export function JSONFormatterTool() {
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [indent, setIndent] = useState<IndentType>("2");
   const [autoFormat, setAutoFormat] = useState(true);
   const [isValid, setIsValid] = useState<boolean | null>(null);
@@ -93,7 +99,6 @@ export function JSONFormatterTool() {
     [indent]
   );
 
-
   const handleInputChange = (value: string) => {
     setInput(value);
     setCharCount((prev) => ({ ...prev, input: value.length }));
@@ -123,24 +128,6 @@ export function JSONFormatterTool() {
 
   const handleUnescape = () => {
     handleTransform(input, "unescape");
-  };
-
-  const handleCopy = async () => {
-    if (!output) return;
-    try {
-      await navigator.clipboard.writeText(output);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = output;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
   };
 
   const handleClear = () => {
@@ -228,102 +215,148 @@ export function JSONFormatterTool() {
   const monacoTheme = resolvedTheme === "dark" ? "vs-dark" : "light";
 
   return (
-    <div className="space-y-3">
-      <ToolDetailHeader
-        title="JSON Formatter"
-        description="Format, beautify, minify, validate, and escape JSON data"
-        icon={Braces}
-      />
+    <WorkbenchShell
+      title="JSON Formatter"
+      description="Format, beautify, minify, validate, and escape JSON data"
+      icon={Braces}
+      badges={
+        <>
+          <Badge variant="secondary" className="gap-1">
+            <ShieldCheck className="size-3" />
+            100% client-side
+          </Badge>
+          {isValid === true && (
+            <Badge
+              variant="secondary"
+              className="gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+            >
+              <CheckCircle2 className="size-3" />
+              Valid JSON
+            </Badge>
+          )}
+          {isValid === false && (
+            <Badge
+              variant="secondary"
+              className="gap-1 bg-destructive/10 text-destructive"
+            >
+              <XCircle className="size-3" />
+              Invalid JSON
+            </Badge>
+          )}
+          <Stat label="Input" value={charCount.input.toLocaleString()} />
+          <Stat label="Output" value={charCount.output.toLocaleString()} />
+        </>
+      }
+      toolbar={
+        <WorkbenchToolbar
+          left={
+            <>
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor="indent-select"
+                  className="text-xs text-muted-foreground whitespace-nowrap"
+                >
+                  Tab size:
+                </Label>
+                <div className="flex rounded-lg border border-border bg-muted/30 p-0.5">
+                  {(["2", "4", "tab"] as IndentType[]).map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => {
+                        setIndent(type);
+                        if (autoFormat && input.trim()) {
+                          handleTransform(input, "beautify", type);
+                        }
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-all ${indent === type
+                          ? "bg-background text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                        }`}
+                    >
+                      {type === "tab" ? "Tabs" : `${type} Spaces`}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-      {/* Control bar */}
-      <div className="flex flex-col gap-2 rounded-2xl border border-border/50 bg-card/80 backdrop-blur px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Indentation Selector */}
-          <div className="flex items-center gap-2">
-            <Label htmlFor="indent-select" className="text-xs text-muted-foreground whitespace-nowrap">
-              Tab size:
-            </Label>
-            <div className="flex rounded-lg border border-border bg-muted/30 p-0.5">
-              {(["2", "4", "tab"] as IndentType[]).map((type) => (
-                <button
-                  key={type}
-                  onClick={() => {
-                    setIndent(type);
-                    if (autoFormat && input.trim()) {
-                      handleTransform(input, "beautify", type);
+              <label className="flex cursor-pointer items-center gap-2 select-none">
+                <input
+                  type="checkbox"
+                  checked={autoFormat}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setAutoFormat(checked);
+                    if (checked && input.trim()) {
+                      handleTransform(input, "beautify", indent);
                     }
                   }}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-all ${indent === type
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                    }`}
-                >
-                  {type === "tab" ? "Tabs" : `${type} Spaces`}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Auto Format Toggle */}
-          <label className="flex cursor-pointer items-center gap-2 select-none">
-            <input
-              type="checkbox"
-              checked={autoFormat}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setAutoFormat(checked);
-                if (checked && input.trim()) {
-                  handleTransform(input, "beautify", indent);
-                }
-              }}
-              className="sr-only peer"
-            />
-            <div className="relative w-7 h-4 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all dark:bg-zinc-800 peer-checked:bg-[#c5030c]"></div>
-            <span className="text-xs text-muted-foreground">Auto-format on type</span>
-          </label>
-        </div>
-
-        {/* Global Toolbar actions */}
-        <div className="flex items-center gap-1.5 self-end sm:self-auto">
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={handleLoadSample}
-            className="text-xs text-[#c5030c] hover:text-[#c5030c] gap-1 h-6 px-1.5"
-          >
-            <Sparkles className="size-3" />
-            Load sample
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleFileUpload}
-            title="Upload JSON file"
-          >
-            <Upload className="size-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleClear}
-            title="Clear all"
-            disabled={!input && !output}
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
-        </div>
-      </div>
-
-      {/* Editor Area */}
+                  className="sr-only peer"
+                />
+                <div className="relative w-7 h-4 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all dark:bg-zinc-800 peer-checked:bg-[#c5030c]"></div>
+                <span className="text-xs text-muted-foreground">Auto-format on type</span>
+              </label>
+            </>
+          }
+          right={
+            <>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={handleLoadSample}
+                className="text-xs text-[#c5030c] hover:text-[#c5030c] gap-1 h-6 px-1.5"
+              >
+                <Sparkles className="size-3" />
+                Load sample
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleFileUpload}
+                title="Upload JSON file"
+                aria-label="Upload JSON file"
+              >
+                <Upload className="size-3.5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleClear}
+                title="Clear all"
+                aria-label="Clear all"
+                disabled={!input && !output}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </>
+          }
+        />
+      }
+      footerNote={
+        <WorkbenchAbout
+          title="About JSON Formatting"
+          columns={[
+            [
+              "Why format?",
+              "JSON between servers is often minified to one line to save bandwidth; this tool restores a readable, indented structure.",
+            ],
+            [
+              "Live validation",
+              "Checks validity as you type and points to the exact syntax error: brackets, quotes, commas.",
+            ],
+            [
+              "Escaped JSON",
+              "Wraps JSON in a single-quoted string with escaped quotes — for embedding in C#/Java strings or shell scripts.",
+            ],
+            [
+              "Security & privacy",
+              "All formatting runs in your browser. No data ever leaves your machine.",
+            ],
+          ]}
+        />
+      }
+    >
       <div className="grid gap-3 xl:gap-4 lg:grid-cols-2 items-start">
-        {/* Input panel */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label className="text-sm font-medium">JSON Input</Label>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {charCount.input.toLocaleString()} chars
-            </span>
-          </div>
+        <WorkbenchPanel title="JSON Input" meta={`${charCount.input.toLocaleString()} chars`}>
           <div className="h-[clamp(300px,44vh,500px)] overflow-hidden rounded-lg border border-border bg-background">
             <Editor
               height="100%"
@@ -341,7 +374,6 @@ export function JSONFormatterTool() {
             />
           </div>
 
-          {/* Action trigger row for manual modes */}
           <div className="flex flex-wrap gap-1.5 pt-1">
             <Button
               variant="outline"
@@ -384,59 +416,28 @@ export function JSONFormatterTool() {
               Unescape
             </Button>
           </div>
-        </div>
+        </WorkbenchPanel>
 
-        {/* Output panel */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Label className="text-sm font-medium">Output</Label>
-              {isValid === true && (
-                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-none flex items-center gap-1 text-[10px] px-1.5 py-0">
-                  <CheckCircle2 className="size-3" />
-                  Valid JSON
-                </Badge>
-              )}
-              {isValid === false && (
-                <Badge variant="secondary" className="bg-destructive/10 text-destructive border-none flex items-center gap-1 text-[10px] px-1.5 py-0">
-                  <AlertCircle className="size-3" />
-                  Invalid JSON
-                </Badge>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] tabular-nums text-muted-foreground">
-                {charCount.output.toLocaleString()} chars
-              </span>
-              {output && (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={handleCopy}
-                    title={copied ? "Copied!" : "Copy output"}
-                    className="hover:bg-muted"
-                  >
-                    {copied ? (
-                      <Check className="size-3 text-emerald-500" />
-                    ) : (
-                      <Copy className="size-3" />
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={handleDownload}
-                    title="Download JSON file"
-                    className="hover:bg-muted"
-                  >
-                    <Download className="size-3" />
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-
+        <WorkbenchPanel
+          title="Output"
+          meta={`${charCount.output.toLocaleString()} chars`}
+          actions={
+            output ? (
+              <>
+                <WorkbenchCopyButton text={output} label="output" className="size-6" />
+                <Button
+                  variant="secondary"
+                  size="icon-xs"
+                  onClick={handleDownload}
+                  title="Download JSON file"
+                  aria-label="Download JSON file"
+                >
+                  <Download className="size-3" />
+                </Button>
+              </>
+            ) : undefined
+          }
+        >
           <div className="h-[clamp(300px,44vh,500px)] overflow-hidden rounded-lg border border-border bg-background">
             <Editor
               height="100%"
@@ -457,42 +458,9 @@ export function JSONFormatterTool() {
             />
           </div>
 
-          {/* Validation/Error details display below */}
-          {error && (
-            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200">
-              <AlertCircle className="size-4.5 text-destructive shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-destructive uppercase tracking-wider">JSON Parse Error</h4>
-                <p className="text-xs text-muted-foreground font-mono leading-normal whitespace-pre-wrap">{error}</p>
-              </div>
-            </div>
-          )}
-        </div>
+          {error && <WorkbenchError title="JSON Parse Error" message={error} />}
+        </WorkbenchPanel>
       </div>
-
-      {/* Info Section */}
-      <div className="rounded-2xl border border-border/50 bg-muted/20 p-3 sm:p-4">
-        <h2 className="mb-3 text-sm font-semibold">About JSON Formatting</h2>
-        <div className="grid gap-4 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
-          <div className="space-y-2">
-            <p>
-              <strong className="text-foreground">Why Format JSON?</strong>{" "}
-              JSON (JavaScript Object Notation) is often sent between servers and web applications in a minified, single-line format to save bandwidth. This tool expands the data back into a readable structure with proper indentation and indentation preferences.
-            </p>
-            <p>
-              <strong className="text-foreground">Real-time Validation:</strong> This formatter checks your JSON validity as you type. If you have mismatched brackets, missing quotes, or misplaced commas, it will highlight exactly where the error is.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <p>
-              <strong className="text-foreground">Escaped JSON:</strong> Useful when you need to embed a JSON string inside code (like a C# or Java string, or a shell script). It replaces double quotes with `\&quot;` and compresses the content into a valid escaped string.
-            </p>
-            <p>
-              <strong className="text-foreground">Security &amp; Privacy:</strong> All formatting, minification, and conversions happen entirely on your computer inside your browser. No data is sent to our servers.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+    </WorkbenchShell>
   );
 }

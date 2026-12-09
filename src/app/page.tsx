@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ToolCard } from "@/components/tool-card";
 import { Input } from "@/components/ui/input";
-import { Search, Download } from "lucide-react";
+import { Search, Download, ShieldCheck, Zap, GitFork } from "lucide-react";
 import { tools } from "@/lib/tools";
 import Link from "next/link";
 
@@ -79,50 +79,77 @@ export default function Home() {
     });
   }, [activeCategory, keyword]);
 
+  const trustBadges = [
+    { icon: ShieldCheck, label: "Client-side" },
+    { icon: Zap, label: "No signup" },
+    { icon: GitFork, label: "Open source" },
+  ];
+
+  const stats = [
+    { label: "tools", value: String(tools.length) },
+    { label: "categories", value: String(new Set(tools.map((t) => t.category)).size) },
+    { label: "data sent", value: "0" },
+  ];
+
   return (
     <div className="relative">
-      <div className="relative mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+      <div className="relative mx-auto w-full max-w-6xl px-4 sm:px-6">
         {/* Hero */}
-        <div className="relative mb-16 overflow-hidden px-2 py-12 text-center sm:px-6 sm:py-16">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(127,127,127,0.10)_1px,transparent_1px),linear-gradient(to_bottom,transparent_27px,rgba(127,127,127,0.10)_27px,rgba(127,127,127,0.10)_28px,transparent_28px)] bg-size-[28px_28px] mask-[radial-gradient(circle_at_center,black_62%,transparent_100%)]"
-          />
-
-          <div className="relative space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-[#c5030c] px-3.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+        <div className="relative py-10 text-center sm:py-14">
+          <div className="mx-auto max-w-xl space-y-4">
+            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#c5030c]/30 bg-[#c5030c]/10 px-3 py-1 text-xs font-medium text-[#c5030c]">
+              <ShieldCheck className="size-3.5" />
               Free &amp; Open Source
             </div>
 
-            <div className="mx-auto max-w-3xl space-y-4">
-              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+            <div className="space-y-3">
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
                 Developer{" "}
                 <span className="bg-linear-to-r from-[#c5030c] via-[#d83b42] to-[#8f0f17] bg-clip-text text-transparent">
                   Utilities
                 </span>
               </h1>
-              <p className="mx-auto max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              <p className="mx-auto max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 A curated collection of fast, free tools that run entirely in
                 your browser. No signups, no tracking, no BS.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <div className="px-4 py-2 text-xs font-medium text-muted-foreground">
-                100% browser-based, zero friction
-              </div>
+            {/* Trust strip */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {trustBadges.map((badge) => (
+                <span
+                  key={badge.label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-muted-foreground"
+                >
+                  <badge.icon className="size-3.5 text-[#c5030c]" />
+                  {badge.label}
+                </span>
+              ))}
+            </div>
+
+            {/* Stats row */}
+            <div className="flex items-center justify-center gap-6 pt-1">
+              {stats.map((stat) => (
+                <div key={stat.label} className="flex items-baseline gap-1.5">
+                  <span className="text-sm font-semibold tabular-nums text-foreground">
+                    {stat.value}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{stat.label}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
         {/* Filters */}
-        <div className="mb-10 space-y-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold tracking-tight">
+        <div className="mb-5 space-y-2.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <h2 className="text-base font-semibold tracking-tight">
                 Explore Tools
               </h2>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Browse by category or search for what you need
               </p>
             </div>
@@ -133,18 +160,18 @@ export default function Home() {
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
                 placeholder="Find a tool..."
-                className="h-9 rounded-lg border-border/60 bg-background/60 pl-9 text-sm shadow-sm  placeholder:text-muted-foreground/60 focus-visible:ring-[#c5030c]/20"
+                className="h-9 rounded-lg border-border/60 bg-background/60 pl-9 text-sm shadow-sm placeholder:text-muted-foreground/60 focus-visible:ring-[#c5030c]/20"
                 aria-label="Search tools"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {categories.map((category) => (
               <button
                 key={category}
                 onClick={() => setActiveCategory(category)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all duration-200 ${
+                className={`h-7 rounded-lg px-2.5 text-xs font-medium transition-all duration-200 ${
                   activeCategory === category
                     ? "bg-[#c5030c] text-white shadow-md shadow-[#c5030c]/20"
                     : "border border-border/60 bg-background/80 text-muted-foreground hover:border-[#c5030c]/30 hover:text-foreground"
@@ -157,14 +184,14 @@ export default function Home() {
         </div>
 
         {/* Tools Grid */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredTools.map((tool) => (
             <ToolCard key={tool.title} {...tool} />
           ))}
         </div>
 
         {filteredTools.length === 0 && (
-          <div className="mt-8 rounded-xl border border-dashed border-border/60 bg-muted/20 p-10 text-center">
+          <div className="mt-6 rounded-xl border border-dashed border-border/60 bg-muted/20 p-8 text-center">
             <p className="text-sm text-muted-foreground">
               No tools match your current filters. Try a different category or
               keyword.
@@ -173,25 +200,25 @@ export default function Home() {
         )}
 
         {/* Coming Soon */}
-        <div className="mt-12 text-center">
+        <div className="mt-8 text-center">
           <p className="text-sm text-muted-foreground">
             More tools coming soon — stay tuned! ✨
           </p>
         </div>
 
         {/* Install PWA */}
-        <div className="mt-16 rounded-2xl border border-border/60 bg-muted/30 px-6 py-12 text-center sm:px-12">
-          <div className="mx-auto max-w-2xl space-y-5">
+        <div className="mt-10 rounded-2xl border border-border/60 bg-muted/30 px-6 py-8 text-center">
+          <div className="mx-auto max-w-2xl space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#c5030c]/30 bg-[#c5030c]/10 px-3.5 py-1 text-xs font-medium text-[#c5030c]">
               Works Offline
             </div>
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
               Your tools.{" "}
               <span className="bg-linear-to-r from-[#c5030c] via-[#d83b42] to-[#8f0f17] bg-clip-text text-transparent">
                 Your machine.
               </span>
             </h2>
-            <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
               Stop uploading your sensitive keys and JSON to random servers. Get
               100% offline, privacy-first developer utilities right on your
               machine.

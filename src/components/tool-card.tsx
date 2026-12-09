@@ -24,13 +24,13 @@ export function ToolCard({
   const previewTags = tags.slice(0, 2);
 
   return (
-    <Link href={href} className="group block">
-      <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-md dark:hover:border-border">
-        <div className="relative space-y-2.5">
+    <Link href={href} className="group block h-full">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-border/60 bg-card p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-md dark:hover:border-border">
+        <div className="flex flex-1 flex-col space-y-2.5">
           {/* Header */}
           <div className="flex items-start justify-between">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-muted text-foreground/70 transition-colors group-hover:bg-[#c5030c]/10 group-hover:text-[#c5030c] dark:group-hover:text-[#c5030c]">
-              <Icon className="size-4" />
+            <div className="flex size-7 items-center justify-center rounded-lg bg-muted text-foreground/70 transition-colors group-hover:bg-[#c5030c]/10 group-hover:text-[#c5030c] dark:group-hover:text-[#c5030c]">
+              <Icon className="size-3.5" />
             </div>
             <div className="flex items-center gap-1.5">
               <Badge
@@ -48,11 +48,11 @@ export function ToolCard({
           </div>
 
           {/* Content */}
-          <div>
-            <h3 className="text-[15px] font-semibold leading-tight text-foreground transition-colors group-hover:text-foreground/80">
+          <div className="flex-1">
+            <h3 className="text-sm font-semibold leading-tight text-foreground transition-colors group-hover:text-foreground/80">
               {title}
             </h3>
-            <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
+            <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">
               {description}
             </p>
           </div>

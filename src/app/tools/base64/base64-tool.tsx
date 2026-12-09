@@ -3,8 +3,7 @@
 import { useState, useCallback } from "react";
 import {
   ArrowRightLeft,
-  Copy,
-  Check,
+  ShieldCheck,
   Sparkles,
   Trash2,
   FileCode2,
@@ -14,10 +13,16 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToolDetailHeader } from "@/components/tool-detail-header";
+import {
+  WorkbenchShell,
+  WorkbenchToolbar,
+  WorkbenchPanel,
+  WorkbenchCopyButton,
+  WorkbenchAbout,
+  Stat,
+} from "@/components/workbench";
 
 type Mode = "encode" | "decode";
 
@@ -26,7 +31,6 @@ export function Base64Tool() {
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [charCount, setCharCount] = useState({ input: 0, output: 0 });
 
   const encode = useCallback((text: string): string => {
@@ -104,25 +108,6 @@ export function Base64Tool() {
     }
   };
 
-  const handleCopy = async () => {
-    if (!output) return;
-    try {
-      await navigator.clipboard.writeText(output);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback
-      const textarea = document.createElement("textarea");
-      textarea.value = output;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
   const handleClear = () => {
     setInput("");
     setOutput("");
@@ -170,68 +155,98 @@ export function Base64Tool() {
   };
 
   return (
-    <div className="space-y-3">
-      <ToolDetailHeader
-        title="Base64 Encode / Decode"
-        description="Convert text to Base64 and back with full UTF-8 support"
-        icon={FileCode2}
-      />
-
-      {/* Mode Tabs + Actions */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={mode} onValueChange={handleModeChange}>
-          <TabsList className="h-9">
-            <TabsTrigger value="encode" className="text-xs sm:text-sm">
-              Encode
-            </TabsTrigger>
-            <TabsTrigger value="decode" className="text-xs sm:text-sm">
-              Decode
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={handleLoadSample}
-            className="text-xs text-[#c5030c] hover:text-[#c5030c] gap-1 h-6 px-1.5"
-          >
-            <Sparkles className="size-3" />
-            Load sample
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleFileUpload}
-            title="Upload file"
-          >
-            <Upload className="size-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleClear}
-            title="Clear all"
-            disabled={!input && !output}
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
-        </div>
-      </div>
-
-      {/* Editor Area */}
+    <WorkbenchShell
+      title="Base64 Encode / Decode"
+      description="Convert text to Base64 and back with full UTF-8 support"
+      icon={FileCode2}
+      badges={
+        <>
+          <Badge variant="secondary" className="gap-1">
+            <ShieldCheck className="size-3" />
+            100% client-side
+          </Badge>
+          <Stat label="Input" value={charCount.input.toLocaleString()} />
+          <Stat label="Output" value={charCount.output.toLocaleString()} />
+        </>
+      }
+      toolbar={
+        <WorkbenchToolbar
+          left={
+            <Tabs value={mode} onValueChange={handleModeChange}>
+              <TabsList className="h-9">
+                <TabsTrigger value="encode" className="text-xs sm:text-sm">
+                  Encode
+                </TabsTrigger>
+                <TabsTrigger value="decode" className="text-xs sm:text-sm">
+                  Decode
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          }
+          right={
+            <>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={handleLoadSample}
+                className="text-xs text-[#c5030c] hover:text-[#c5030c] gap-1 h-6 px-1.5"
+              >
+                <Sparkles className="size-3" />
+                Load sample
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleFileUpload}
+                title="Upload file"
+                aria-label="Upload file"
+              >
+                <Upload className="size-3.5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleClear}
+                title="Clear all"
+                aria-label="Clear all"
+                disabled={!input && !output}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </>
+          }
+        />
+      }
+      footerNote={
+        <WorkbenchAbout
+          title="About Base64"
+          columns={[
+            [
+              "What is Base64?",
+              "A binary-to-text scheme that represents data as an ASCII string, used in URLs, emails, and JSON/XML payloads.",
+            ],
+            [
+              "Character set",
+              "Uses A–Z, a–z, 0–9, +, and / (64 characters) with = for padding.",
+            ],
+            [
+              "Common uses",
+              "MIME attachments, data URIs, API tokens, binary in JSON, and JWT tokens.",
+            ],
+            [
+              "Size impact",
+              "Encoding adds ~33%: every 3 input bytes become 4 output bytes.",
+            ],
+          ]}
+          badges={["RFC 4648", "UTF-8 Safe", "+33% Size", "Client-side Only"]}
+        />
+      }
+    >
       <div className="grid gap-3 xl:gap-4 lg:grid-cols-2 items-start">
-        {/* Input */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="base64-input" className="text-sm font-medium">
-              {mode === "encode" ? "Plain Text" : "Base64 Input"}
-            </Label>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {charCount.input.toLocaleString()} chars
-            </span>
-          </div>
+        <WorkbenchPanel
+          title={mode === "encode" ? "Plain Text" : "Base64 Input"}
+          meta={`${charCount.input.toLocaleString()} chars`}
+        >
           <Textarea
             id="base64-input"
             value={input}
@@ -244,36 +259,22 @@ export function Base64Tool() {
             className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] resize-y font-mono text-sm leading-relaxed placeholder:font-sans"
             spellCheck={false}
           />
-        </div>
+        </WorkbenchPanel>
 
-        {/* Output */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="base64-output" className="text-sm font-medium">
-              {mode === "encode" ? "Base64 Output" : "Decoded Text"}
-            </Label>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] tabular-nums text-muted-foreground">
-                {charCount.output.toLocaleString()} chars
-              </span>
-              <Button
-                variant="secondary"
-                size="icon-xs"
-                onClick={handleCopy}
-                title={copied ? "Copied!" : "Copy output"}
-                disabled={!output || !!error}
-              >
-                {copied ? (
-                  <Check className="size-3 text-emerald-500" />
-                ) : (
-                  <Copy className="size-3" />
-                )}
-              </Button>
+        <WorkbenchPanel
+          title={mode === "encode" ? "Base64 Output" : "Decoded Text"}
+          meta={`${charCount.output.toLocaleString()} chars`}
+          actions={
+            <>
+              {output && !error && (
+                <WorkbenchCopyButton text={output} label="output" className="size-6" />
+              )}
               <Button
                 variant="secondary"
                 size="icon-xs"
                 onClick={handleDownload}
                 title="Download output"
+                aria-label="Download output"
                 disabled={!output || !!error}
               >
                 <Download className="size-3" />
@@ -283,12 +284,14 @@ export function Base64Tool() {
                 size="icon-xs"
                 onClick={handleSwap}
                 title="Swap input ↔ output"
+                aria-label="Swap input and output"
                 disabled={!output}
               >
                 <ArrowRightLeft className="size-3" />
               </Button>
-            </div>
-          </div>
+            </>
+          }
+        >
           <div className="relative">
             <Textarea
               id="base64-output"
@@ -305,68 +308,19 @@ export function Base64Tool() {
               spellCheck={false}
             />
 
-            {/* Error overlay */}
             {error && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <AlertCircle className="size-8 text-destructive/70" />
-                  <p className="text-sm font-medium text-destructive">
+              <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-destructive/5 p-3">
+                <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-card px-3 py-2 shadow-sm">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                  <p className="text-[13px] font-medium text-destructive">
                     {error}
                   </p>
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </WorkbenchPanel>
       </div>
-
-      {/* Info Section */}
-      <div className="rounded-2xl border border-border/50 bg-muted/20 p-3 sm:p-4">
-        <h2 className="mb-3 text-sm font-semibold">About Base64</h2>
-        <div className="grid gap-4 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
-          <div className="space-y-2">
-            <p>
-              <strong className="text-foreground">What is Base64?</strong>{" "}
-              Base64 is a binary-to-text encoding scheme that represents binary
-              data as an ASCII string. It&apos;s commonly used for encoding data
-              in URLs, emails, and embedding binary data in text-based formats
-              like JSON or XML.
-            </p>
-            <p>
-              <strong className="text-foreground">Character Set:</strong> Uses
-              A–Z, a–z, 0–9, +, and / (64 characters), with = for padding.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <p>
-              <strong className="text-foreground">Common Uses:</strong> Email
-              attachments (MIME), data URIs in HTML/CSS, API authentication
-              tokens, storing binary in JSON, and JWT tokens.
-            </p>
-            <p>
-              <strong className="text-foreground">Size Impact:</strong> Base64
-              encoding increases data size by approximately 33% (every 3 bytes
-              of input becomes 4 bytes of output).
-            </p>
-          </div>
-        </div>
-
-        {/* Quick reference */}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            RFC 4648
-          </Badge>
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            UTF-8 Safe
-          </Badge>
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            +33% Size
-          </Badge>
-          <Badge variant="secondary" className="text-[11px] font-normal">
-            Client-side Only
-          </Badge>
-        </div>
-      </div>
-    </div>
+    </WorkbenchShell>
   );
 }

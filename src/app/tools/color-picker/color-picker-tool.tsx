@@ -2,11 +2,15 @@
 
 import { useState, useCallback, useMemo } from "react";
 import Color from "colorjs.io";
-import { Copy, Check, Palette, Plus, Trash2 } from "lucide-react";
+import { Copy, Check, Palette, Plus, Trash2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ToolDetailHeader } from "@/components/tool-detail-header";
+import {
+  WorkbenchShell,
+  WorkbenchToolbar,
+  WorkbenchPanel,
+} from "@/components/workbench";
 
 type TabId = "converter" | "shades" | "harmonies" | "gradient" | "contrast" | "blindness";
 
@@ -126,7 +130,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   return (
     <button
       onClick={onClick}
-      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+      className={`h-7 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
         active
           ? "bg-[#c5030c]/10 text-[#c5030c] shadow-sm"
           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -146,7 +150,7 @@ function Swatch({ color, label, onCopy }: { color: string; label?: string; onCop
       title={`Copy ${color}`}
     >
       <div
-        className="size-10 rounded-lg border border-border/60 shadow-sm transition-transform group-hover:scale-110"
+        className="size-9 rounded-lg border border-border/60 shadow-sm transition-transform group-hover:scale-110"
         style={{ backgroundColor: color }}
       />
       {label && <span className="text-[10px] text-muted-foreground">{label}</span>}
@@ -231,17 +235,34 @@ export function ColorPickerTool() {
   ];
 
   return (
-    <div className="space-y-3">
-      <ToolDetailHeader
-        title="Color Picker"
-        description="Pick colors, generate shades & tints, explore harmonies, build gradients, check contrast, and simulate color blindness."
-        icon={Palette}
-      />
-
+    <WorkbenchShell
+      title="Color Picker"
+      description="Pick colors, generate shades & tints, explore harmonies, build gradients, check contrast, and simulate color blindness."
+      icon={Palette}
+      badges={
+        <span className="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <ShieldCheck className="size-3 text-[#c5030c]" />
+          100% client-side
+        </span>
+      }
+      toolbar={
+        <WorkbenchToolbar
+          left={
+            <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-muted/30 p-0.5">
+              {tabs.map((tab) => (
+                <TabButton key={tab.id} active={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+                  {tab.label}
+                </TabButton>
+              ))}
+            </div>
+          }
+        />
+      }
+    >
       {/* Color preview + native picker */}
-      <div className="rounded-xl border border-border/60 bg-card p-3">
+      <WorkbenchPanel title="Current Color">
         <div className="flex items-center gap-3">
-          <div className="relative size-14 overflow-hidden rounded-xl border border-border/60 shadow-sm shrink-0">
+          <div className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-border/60 shadow-sm">
             <input
               type="color"
               value={currentColor}
@@ -250,53 +271,53 @@ export function ColorPickerTool() {
               title="Choose a color"
               aria-label="Color picker"
             />
-            <div className="size-full pointer-events-none" style={{ backgroundColor: currentColor }} />
+            <div className="pointer-events-none size-full" style={{ backgroundColor: currentColor }} />
           </div>
-          <div>
-            <p className="font-mono text-lg font-semibold">{currentColor}</p>
-            <p className="text-xs text-muted-foreground">Click the swatch to pick a color</p>
+          <div className="min-w-0 flex-1">
+            <p className="font-mono text-base font-semibold sm:text-lg">{currentColor}</p>
+            <p className="text-[11px] text-muted-foreground">Click the swatch to pick a color</p>
           </div>
+          <button
+            type="button"
+            onClick={() => void handleCopy(currentColor, "current")}
+            title={copiedField === "current" ? "Copied!" : "Copy color"}
+            aria-label={copiedField === "current" ? "Copied color" : "Copy color"}
+            className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background text-foreground transition-colors hover:bg-muted"
+          >
+            {copiedField === "current" ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+          </button>
         </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-1 rounded-xl border border-border/60 bg-card p-2">
-        {tabs.map((tab) => (
-          <TabButton key={tab.id} active={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
-            {tab.label}
-          </TabButton>
-        ))}
-      </div>
+      </WorkbenchPanel>
 
       {/* Tab Content */}
-      <div className="rounded-xl border border-border/60 bg-card p-3">
+      <WorkbenchPanel title={tabs.find((t) => t.id === activeTab)?.label}>
         {activeTab === "converter" && (
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold mb-2">Color Formats</h2>
+          <div className="space-y-2.5">
             {([
               { id: "hex", label: "HEX", value: hex, placeholder: "#000000" },
               { id: "rgb", label: "RGB", value: rgb, placeholder: "rgb(0, 0, 0)" },
               { id: "hsl", label: "HSL", value: hsl, placeholder: "hsl(0, 0%, 0%)" },
               { id: "oklch", label: "OKLCH", value: oklch, placeholder: "oklch(0 0 0)" },
             ] as const).map((field) => (
-              <div key={field.id} className="space-y-1.5">
+              <div key={field.id} className="space-y-1">
                 <Label htmlFor={`${field.id}-input`} className="text-xs font-medium">{field.label}</Label>
                 <div className="flex gap-2">
                   <Input
                     id={`${field.id}-input`}
                     value={field.value}
                     onChange={(e) => handleInputChange(e.target.value, field.id)}
-                    className="font-mono text-sm"
+                    className="h-8 font-mono text-sm"
                     placeholder={field.placeholder}
                   />
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    onClick={() => handleCopy(field.value, field.id)}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(field.value, field.id)}
                     title={copiedField === field.id ? "Copied!" : `Copy ${field.label}`}
+                    aria-label={copiedField === field.id ? `Copied ${field.label}` : `Copy ${field.label}`}
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background text-foreground transition-colors hover:bg-muted"
                   >
-                    {copiedField === field.id ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-                  </Button>
+                    {copiedField === field.id ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+                  </button>
                 </div>
               </div>
             ))}
@@ -304,32 +325,30 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "shades" && (
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold">Shades & Tints</h2>
+          <div className="space-y-2.5">
             <p className="text-xs text-muted-foreground">From lightest tint to darkest shade. Click any swatch to copy its hex value.</p>
             <div className="flex flex-wrap gap-2">
               {shades.map((shade, i) => (
-                <Swatch key={i} color={shade} label={i === 0 ? "Lightest" : i === shades.length - 1 ? "Darkest" : undefined} onCopy={handleCopy} />
+                <Swatch key={i} color={shade} label={i === 0 ? "Lightest" : i === shades.length - 1 ? "Darkest" : undefined} onCopy={(v) => void handleCopy(v, `shade-${i}`)} />
               ))}
             </div>
             {/* Full-width gradient bar */}
             <div
-              className="h-8 w-full rounded-lg border border-border/60"
+              className="h-7 w-full rounded-lg border border-border/60"
               style={{ background: `linear-gradient(to right, ${shades.join(", ")})` }}
             />
           </div>
         )}
 
         {activeTab === "harmonies" && (
-          <div className="space-y-4">
-            <h2 className="text-sm font-semibold">Color Harmonies</h2>
+          <div className="space-y-3">
             <p className="text-xs text-muted-foreground">Based on color wheel relationships. Click any swatch to copy.</p>
             {Object.entries(harmonies).map(([name, colors]) => (
-              <div key={name} className="space-y-2">
+              <div key={name} className="space-y-1.5">
                 <h3 className="text-xs font-medium capitalize">{name.replace(/([A-Z])/g, " $1")}</h3>
                 <div className="flex flex-wrap gap-2">
                   {colors.map((c, i) => (
-                    <Swatch key={i} color={c} onCopy={handleCopy} />
+                    <Swatch key={i} color={c} onCopy={(v) => void handleCopy(v, `harmony-${name}-${i}`)} />
                   ))}
                 </div>
               </div>
@@ -338,30 +357,29 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "gradient" && (
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold">Gradient Builder</h2>
+          <div className="space-y-2.5">
             <div
-              className="h-24 w-full rounded-xl border border-border/60 shadow-inner"
+              className="h-20 w-full rounded-lg border border-border/60 shadow-inner"
               style={{ background: gradientCSS }}
             />
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <div className="flex items-center gap-2">
-                <Label className="text-xs font-medium w-14 shrink-0">Angle</Label>
+                <Label className="w-14 shrink-0 text-xs font-medium">Angle</Label>
                 <Input
                   type="number"
                   min={0}
                   max={360}
                   value={gradientAngle}
                   onChange={(e) => setGradientAngle(Number(e.target.value))}
-                  className="w-20 font-mono text-sm"
+                  className="h-8 w-20 font-mono text-sm"
                 />
                 <span className="text-xs text-muted-foreground">deg</span>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label className="text-xs font-medium">Color Stops</Label>
                 {gradientStops.map((stop, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <div className="relative size-8 overflow-hidden rounded-md border border-border/60 shrink-0">
+                    <div className="relative size-7 shrink-0 overflow-hidden rounded-md border border-border/60">
                       <input
                         type="color"
                         value={stop}
@@ -373,7 +391,7 @@ export function ColorPickerTool() {
                         className="absolute -top-1 -left-1 size-12 cursor-pointer opacity-0"
                         aria-label={`Gradient stop ${i + 1}`}
                       />
-                      <div className="size-full pointer-events-none" style={{ backgroundColor: stop }} />
+                      <div className="pointer-events-none size-full" style={{ backgroundColor: stop }} />
                     </div>
                     <Input
                       value={stop}
@@ -382,10 +400,10 @@ export function ColorPickerTool() {
                         newStops[i] = e.target.value;
                         setGradientStops(newStops);
                       }}
-                      className="font-mono text-sm flex-1"
+                      className="h-8 flex-1 font-mono text-sm"
                     />
                     {gradientStops.length > 2 && (
-                      <Button variant="secondary" size="icon" onClick={() => setGradientStops(gradientStops.filter((_, j) => j !== i))}>
+                      <Button variant="secondary" size="icon" className="size-7" onClick={() => setGradientStops(gradientStops.filter((_, j) => j !== i))}>
                         <Trash2 className="size-3.5" />
                       </Button>
                     )}
@@ -395,34 +413,39 @@ export function ColorPickerTool() {
                   variant="secondary"
                   size="sm"
                   onClick={() => setGradientStops([...gradientStops, currentColor])}
-                  className="text-xs"
+                  className="h-7 text-xs"
                 >
-                  <Plus className="size-3.5 mr-1" /> Add Stop
+                  <Plus className="mr-1 size-3.5" /> Add Stop
                 </Button>
               </div>
             </div>
             {/* CSS output */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label className="text-xs font-medium">CSS</Label>
               <div className="flex gap-2">
-                <Input value={gradientCSS} readOnly className="font-mono text-xs" />
-                <Button variant="secondary" size="icon" onClick={() => handleCopy(gradientCSS, "gradient-css")}>
-                  {copiedField === "gradient-css" ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-                </Button>
+                <Input value={gradientCSS} readOnly className="h-8 font-mono text-xs" />
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(gradientCSS, "gradient-css")}
+                  title={copiedField === "gradient-css" ? "Copied!" : "Copy CSS"}
+                  aria-label={copiedField === "gradient-css" ? "Copied CSS" : "Copy CSS"}
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background text-foreground transition-colors hover:bg-muted"
+                >
+                  {copiedField === "gradient-css" ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+                </button>
               </div>
             </div>
           </div>
         )}
 
         {activeTab === "contrast" && (
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold">Contrast Checker</h2>
+          <div className="space-y-2.5">
             <p className="text-xs text-muted-foreground">Check WCAG contrast ratio between two colors.</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <Label className="text-xs font-medium">Foreground</Label>
                 <div className="flex items-center gap-2">
-                  <div className="relative size-8 overflow-hidden rounded-md border border-border/60 shrink-0">
+                  <div className="relative size-7 shrink-0 overflow-hidden rounded-md border border-border/60">
                     <input
                       type="color"
                       value={contrastFg}
@@ -430,15 +453,15 @@ export function ColorPickerTool() {
                       className="absolute -top-1 -left-1 size-12 cursor-pointer opacity-0"
                       aria-label="Foreground color"
                     />
-                    <div className="size-full pointer-events-none" style={{ backgroundColor: contrastFg }} />
+                    <div className="pointer-events-none size-full" style={{ backgroundColor: contrastFg }} />
                   </div>
-                  <Input value={contrastFg} onChange={(e) => setContrastFg(e.target.value)} className="font-mono text-sm" />
+                  <Input value={contrastFg} onChange={(e) => setContrastFg(e.target.value)} className="h-8 font-mono text-sm" />
                 </div>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <Label className="text-xs font-medium">Background</Label>
                 <div className="flex items-center gap-2">
-                  <div className="relative size-8 overflow-hidden rounded-md border border-border/60 shrink-0">
+                  <div className="relative size-7 shrink-0 overflow-hidden rounded-md border border-border/60">
                     <input
                       type="color"
                       value={contrastBg}
@@ -446,30 +469,30 @@ export function ColorPickerTool() {
                       className="absolute -top-1 -left-1 size-12 cursor-pointer opacity-0"
                       aria-label="Background color"
                     />
-                    <div className="size-full pointer-events-none" style={{ backgroundColor: contrastBg }} />
+                    <div className="pointer-events-none size-full" style={{ backgroundColor: contrastBg }} />
                   </div>
-                  <Input value={contrastBg} onChange={(e) => setContrastBg(e.target.value)} className="font-mono text-sm" />
+                  <Input value={contrastBg} onChange={(e) => setContrastBg(e.target.value)} className="h-8 font-mono text-sm" />
                 </div>
               </div>
             </div>
 
             {/* Preview */}
             <div
-              className="rounded-xl p-4 border border-border/60"
+              className="rounded-lg border border-border/60 p-3"
               style={{ backgroundColor: contrastBg }}
             >
-              <p className="text-2xl font-bold" style={{ color: contrastFg }}>
+              <p className="text-lg font-bold" style={{ color: contrastFg }}>
                 Sample Text
               </p>
-              <p className="text-sm mt-1" style={{ color: contrastFg }}>
+              <p className="mt-0.5 text-xs" style={{ color: contrastFg }}>
                 The quick brown fox jumps over the lazy dog.
               </p>
             </div>
 
             {/* Ratio */}
             <div className="text-center">
-              <p className="text-2xl font-bold">{contrastRatio.toFixed(2)}:1</p>
-              <p className="text-xs text-muted-foreground mt-1">Contrast Ratio</p>
+              <p className="text-xl font-bold tabular-nums">{contrastRatio.toFixed(2)}:1</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Contrast Ratio</p>
             </div>
 
             {/* WCAG Results */}
@@ -482,7 +505,7 @@ export function ColorPickerTool() {
               ]).map((item) => (
                 <div
                   key={item.label}
-                  className={`rounded-lg p-2 text-center border ${
+                  className={`rounded-lg border p-1.5 text-center ${
                     item.pass
                       ? "border-emerald-500/30 bg-emerald-500/10"
                       : "border-red-500/30 bg-red-500/10"
@@ -491,7 +514,7 @@ export function ColorPickerTool() {
                   <p className={`text-xs font-bold ${item.pass ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
                     {item.pass ? "PASS" : "FAIL"}
                   </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">{item.label}</p>
+                  <p className="mt-0.5 text-[10px] text-muted-foreground">{item.label}</p>
                 </div>
               ))}
             </div>
@@ -499,15 +522,14 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "blindness" && (
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold">Color Blindness Simulation</h2>
+          <div className="space-y-2.5">
             <p className="text-xs text-muted-foreground">
               See how the current color appears to people with different types of color vision deficiency.
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-xl border border-border/60 p-3 space-y-2">
+              <div className="space-y-1.5 rounded-lg border border-border/60 p-2.5">
                 <div className="flex items-center gap-2">
-                  <div className="size-10 rounded-lg border border-border/60" style={{ backgroundColor: currentColor }} />
+                  <div className="size-9 rounded-lg border border-border/60" style={{ backgroundColor: currentColor }} />
                   <div>
                     <p className="text-xs font-medium">Normal Vision</p>
                     <p className="text-[10px] font-mono text-muted-foreground">{currentColor}</p>
@@ -520,9 +542,9 @@ export function ColorPickerTool() {
                 { key: "tritanopia" as const, label: "Tritanopia", desc: "Blue-blind (~0.003%)" },
                 { key: "achromatopsia" as const, label: "Achromatopsia", desc: "Total color blindness" },
               ]).map((type) => (
-                <div key={type.key} className="rounded-xl border border-border/60 p-3 space-y-2">
+                <div key={type.key} className="space-y-1.5 rounded-lg border border-border/60 p-2.5">
                   <div className="flex items-center gap-2">
-                    <div className="size-10 rounded-lg border border-border/60" style={{ backgroundColor: blindness[type.key] }} />
+                    <div className="size-9 rounded-lg border border-border/60" style={{ backgroundColor: blindness[type.key] }} />
                     <div>
                       <p className="text-xs font-medium">{type.label}</p>
                       <p className="text-[10px] text-muted-foreground">{type.desc}</p>
@@ -535,7 +557,7 @@ export function ColorPickerTool() {
             {/* Side-by-side comparison bar */}
             <div className="space-y-1.5">
               <p className="text-xs font-medium">Side-by-side Comparison</p>
-              <div className="flex h-8 rounded-lg overflow-hidden border border-border/60">
+              <div className="flex h-7 overflow-hidden rounded-lg border border-border/60">
                 <div className="flex-1" style={{ backgroundColor: currentColor }} title="Normal" />
                 <div className="flex-1" style={{ backgroundColor: blindness.protanopia }} title="Protanopia" />
                 <div className="flex-1" style={{ backgroundColor: blindness.deuteranopia }} title="Deuteranopia" />
@@ -552,7 +574,7 @@ export function ColorPickerTool() {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </WorkbenchPanel>
+    </WorkbenchShell>
   );
 }
