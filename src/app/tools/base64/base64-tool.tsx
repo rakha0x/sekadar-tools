@@ -64,7 +64,7 @@ export function Base64Tool() {
           currentMode === "encode" ? encode(value) : decode(value);
         setOutput(result);
         setCharCount((prev) => ({ ...prev, output: result.length }));
-      } catch (e) {
+      } catch {
         const message =
           currentMode === "decode"
             ? "Invalid Base64 string. Please check your input."
@@ -170,7 +170,7 @@ export function Base64Tool() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="Base64 Encode / Decode"
         description="Convert text to Base64 and back with full UTF-8 support"
@@ -178,7 +178,7 @@ export function Base64Tool() {
       />
 
       {/* Mode Tabs + Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={mode} onValueChange={handleModeChange}>
           <TabsList className="h-9">
             <TabsTrigger value="encode" className="text-xs sm:text-sm">
@@ -221,7 +221,7 @@ export function Base64Tool() {
       </div>
 
       {/* Editor Area */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 xl:gap-4 lg:grid-cols-2 items-start">
         {/* Input */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -241,34 +241,53 @@ export function Base64Tool() {
                 ? "Enter text to encode to Base64..."
                 : "Paste Base64 string to decode..."
             }
-            className="min-h-[240px] resize-y font-mono text-sm leading-relaxed placeholder:font-sans sm:min-h-[320px]"
+            className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] resize-y font-mono text-sm leading-relaxed placeholder:font-sans"
             spellCheck={false}
           />
         </div>
 
-        {/* Swap Button (centered between panels) */}
-        <div className="flex items-center justify-center lg:hidden">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSwap}
-            className="gap-1.5"
-            disabled={!output}
-          >
-            <ArrowRightLeft className="size-3.5" />
-            Swap
-          </Button>
-        </div>
-
         {/* Output */}
-        <div className="relative space-y-2">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="base64-output" className="text-sm font-medium">
               {mode === "encode" ? "Base64 Output" : "Decoded Text"}
             </Label>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {charCount.output.toLocaleString()} chars
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {charCount.output.toLocaleString()} chars
+              </span>
+              <Button
+                variant="secondary"
+                size="icon-xs"
+                onClick={handleCopy}
+                title={copied ? "Copied!" : "Copy output"}
+                disabled={!output || !!error}
+              >
+                {copied ? (
+                  <Check className="size-3 text-emerald-500" />
+                ) : (
+                  <Copy className="size-3" />
+                )}
+              </Button>
+              <Button
+                variant="secondary"
+                size="icon-xs"
+                onClick={handleDownload}
+                title="Download output"
+                disabled={!output || !!error}
+              >
+                <Download className="size-3" />
+              </Button>
+              <Button
+                variant="secondary"
+                size="icon-xs"
+                onClick={handleSwap}
+                title="Swap input ↔ output"
+                disabled={!output}
+              >
+                <ArrowRightLeft className="size-3" />
+              </Button>
+            </div>
           </div>
           <div className="relative">
             <Textarea
@@ -282,13 +301,13 @@ export function Base64Tool() {
                   ? "Base64 encoded output will appear here..."
                   : "Decoded text will appear here..."
               }
-              className="min-h-[240px] resize-y font-mono text-sm leading-relaxed bg-muted/30 sm:min-h-[320px]"
+              className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] resize-y font-mono text-sm leading-relaxed bg-muted/30"
               spellCheck={false}
             />
 
             {/* Error overlay */}
             {error && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-destructive/30 bg-destructive/5 p-6">
+              <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-destructive/30 bg-destructive/5 p-4">
                 <div className="flex flex-col items-center gap-2 text-center">
                   <AlertCircle className="size-8 text-destructive/70" />
                   <p className="text-sm font-medium text-destructive">
@@ -297,48 +316,14 @@ export function Base64Tool() {
                 </div>
               </div>
             )}
-
-            {/* Action buttons overlay */}
-            {output && !error && (
-              <div className="absolute right-3 top-3 flex items-center gap-1">
-                <Button
-                  variant="secondary"
-                  size="icon-xs"
-                  onClick={handleCopy}
-                  title={copied ? "Copied!" : "Copy output"}
-                >
-                  {copied ? (
-                    <Check className="size-3 text-emerald-500" />
-                  ) : (
-                    <Copy className="size-3" />
-                  )}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="icon-xs"
-                  onClick={handleDownload}
-                  title="Download output"
-                >
-                  <Download className="size-3" />
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="icon-xs"
-                  onClick={handleSwap}
-                  title="Swap input ↔ output"
-                >
-                  <ArrowRightLeft className="size-3" />
-                </Button>
-              </div>
-            )}
           </div>
         </div>
       </div>
 
       {/* Info Section */}
-      <div className="rounded-xl border border-border/60 bg-card p-5">
+      <div className="rounded-2xl border border-border/50 bg-muted/20 p-3 sm:p-4">
         <h2 className="mb-3 text-sm font-semibold">About Base64</h2>
-        <div className="grid gap-4 text-[13px] leading-relaxed text-muted-foreground sm:grid-cols-2">
+        <div className="grid gap-4 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
           <div className="space-y-2">
             <p>
               <strong className="text-foreground">What is Base64?</strong>{" "}
@@ -367,7 +352,7 @@ export function Base64Tool() {
         </div>
 
         {/* Quick reference */}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Badge variant="secondary" className="text-[11px] font-normal">
             RFC 4648
           </Badge>

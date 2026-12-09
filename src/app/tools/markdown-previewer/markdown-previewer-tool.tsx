@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   Check,
   Copy,
@@ -81,20 +81,23 @@ export function MarkdownPreviewerTool() {
   const [markdown, setMarkdown] = useState(sampleMarkdown);
   const [copied, setCopied] = useState(false);
 
-
-  // Hydration-safe: Only sanitize on client after mount
-  const [renderedHtml, setRenderedHtml] = useState<string>("");
-
-  useEffect(() => {
+  const rawHtml = useMemo(() => {
     const source = markdown.trim().length > 0 ? markdown : "_Nothing to preview yet._";
     const parsed = marked.parse(source, {
       breaks: true,
       gfm: true,
     });
-    const html = typeof parsed === "string" ? parsed : "";
-    // Only sanitize on client
-    setRenderedHtml(typeof window === "undefined" ? html : sanitizeRenderedHtml(html));
+    return typeof parsed === "string" ? parsed : "";
   }, [markdown]);
+
+  // Server and first client render share identical (unsanitized) HTML, so
+  // hydration matches; the client upgrades to sanitized HTML right after.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const renderedHtml = mounted ? sanitizeRenderedHtml(rawHtml) : rawHtml;
 
   const handleCopyMarkdown = async () => {
     if (!markdown) return;
@@ -156,14 +159,14 @@ export function MarkdownPreviewerTool() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="Markdown Previewer"
         description="Write Markdown and see the rendered output in real-time"
         icon={FileText}
       />
 
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border/60 bg-card p-3 sm:justify-end">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border/50 bg-card/80 backdrop-blur px-3 py-2.5 sm:justify-end">
         <Button
           variant="ghost"
           size="xs"
@@ -210,14 +213,14 @@ export function MarkdownPreviewerTool() {
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 xl:gap-4 lg:grid-cols-2 items-start">
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="markdown-input" className="text-sm font-medium">
               Markdown Input
             </Label>
             <span className="text-[11px] tabular-nums text-muted-foreground">
-              {markdown.length.toLocaleString()} chars
+              {markdown.length.toLocaleString("en-US")} chars
             </span>
           </div>
           <Textarea
@@ -225,7 +228,7 @@ export function MarkdownPreviewerTool() {
             value={markdown}
             onChange={(e) => setMarkdown(e.target.value)}
             placeholder="Write markdown content here..."
-            className="min-h-80 resize-y font-mono text-sm leading-relaxed"
+            className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] resize-y font-mono text-sm leading-relaxed"
             spellCheck={false}
           />
         </div>
@@ -235,7 +238,7 @@ export function MarkdownPreviewerTool() {
             <Eye className="size-4 text-muted-foreground" />
             <Label className="text-sm font-medium">Live Preview</Label>
           </div>
-          <div className="min-h-80 rounded-md border border-border bg-background px-4 py-3">
+          <div className="min-h-[220px] lg:min-h-[clamp(300px,44vh,500px)] rounded-md border border-border bg-background px-3 py-2.5">
             <article
               className="text-sm leading-relaxed text-foreground [&_a]:text-[#c5030c] [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mt-0 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-5 [&_h3]:text-lg [&_h3]:font-semibold [&_hr]:my-4 [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_ul]:list-disc [&_ul]:pl-5"
               dangerouslySetInnerHTML={{ __html: renderedHtml }}

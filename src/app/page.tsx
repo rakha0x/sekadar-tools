@@ -12,28 +12,31 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+function detectOs(): string {
+  if (typeof navigator === "undefined") return "Your Device";
+  const ua = navigator.userAgent;
+  if (ua.includes("Win")) return "Windows";
+  if (ua.includes("Mac")) return "macOS";
+  if (ua.includes("Linux")) return "Linux";
+  if (ua.includes("Android")) return "Android";
+  if (ua.includes("iPhone") || ua.includes("iPad")) return "iOS";
+  return "Your Device";
+}
+
 export default function Home() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [keyword, setKeyword] = useState("");
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [os, setOs] = useState("Your Device");
+  const [isInstalled, setIsInstalled] = useState(
+    () =>
+      typeof window === "undefined"
+        ? false
+        : window.matchMedia("(display-mode: standalone)").matches
+  );
+  const [os] = useState(detectOs);
 
   useEffect(() => {
-    // Detect OS
-    const ua = navigator.userAgent;
-    if (ua.includes("Win")) setOs("Windows");
-    else if (ua.includes("Mac")) setOs("macOS");
-    else if (ua.includes("Linux")) setOs("Linux");
-    else if (ua.includes("Android")) setOs("Android");
-    else if (ua.includes("iPhone") || ua.includes("iPad")) setOs("iOS");
-
-    // Check if already installed
-    if (window.matchMedia("(display-mode: standalone)").matches) {
-      setIsInstalled(true);
-    }
-
     // Listen for install prompt
     const handler = (e: Event) => {
       e.preventDefault();

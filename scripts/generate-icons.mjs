@@ -45,8 +45,6 @@ function createPNG(size, bgR, bgG, bgB, fgR, fgG, fgB, maskable = false) {
 
   const rawData = [];
   const padding = maskable ? Math.floor(size * 0.1) : 0;
-  const cx = size / 2;
-  const cy = size / 2;
   const letterStart = Math.floor(size * 0.25);
   const letterEnd = Math.floor(size * 0.75);
   const letterTop = Math.floor(size * 0.15);

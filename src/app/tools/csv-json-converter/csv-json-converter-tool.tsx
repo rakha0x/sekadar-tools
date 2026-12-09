@@ -268,7 +268,7 @@ Bob Wilson,bob@example.com,35,Chicago`;
   const outputLanguage = mode === "csv-to-json" ? "json" : "plaintext";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="CSV ↔ JSON Converter"
         description="Convert between CSV and JSON formats with support for custom delimiters"
@@ -276,8 +276,8 @@ Bob Wilson,bob@example.com,35,Chicago`;
       />
 
       {/* Control bar */}
-      <div className="flex flex-col gap-4 rounded-xl border border-border/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-col gap-2 rounded-2xl border border-border/50 bg-card/80 backdrop-blur px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Mode Toggle */}
           <div className="flex items-center gap-2">
             <Label className="text-xs text-muted-foreground whitespace-nowrap">Mode:</Label>
@@ -368,7 +368,7 @@ Bob Wilson,bob@example.com,35,Chicago`;
       </div>
 
       {/* Editor Area */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 items-start">
         {/* Input panel */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -379,7 +379,7 @@ Bob Wilson,bob@example.com,35,Chicago`;
               {input.length.toLocaleString()} chars
             </span>
           </div>
-          <div className="h-[360px] overflow-hidden rounded-lg border border-border bg-background">
+          <div className="h-[clamp(280px,42vh,480px)] overflow-hidden rounded-lg border border-border bg-background">
             <Editor
               height="100%"
               language={inputLanguage}
@@ -423,7 +423,7 @@ Bob Wilson,bob@example.com,35,Chicago`;
 
         {/* Output panel */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Label className="text-sm font-medium">
                 {mode === "csv-to-json" ? "JSON Output" : "CSV Output"}
@@ -437,12 +437,40 @@ Bob Wilson,bob@example.com,35,Chicago`;
                 </Badge>
               )}
             </div>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {output.length.toLocaleString()} chars
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {output.length.toLocaleString()} chars
+              </span>
+              {output && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={handleCopy}
+                    title={copied ? "Copied!" : "Copy output"}
+                    className="hover:bg-muted"
+                  >
+                    {copied ? (
+                      <Check className="size-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="size-3" />
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={handleDownload}
+                    title={`Download ${mode === "csv-to-json" ? "JSON" : "CSV"} file`}
+                    className="hover:bg-muted"
+                  >
+                    <Download className="size-3" />
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="relative h-[360px] overflow-hidden rounded-lg border border-border bg-background">
+          <div className="h-[clamp(280px,42vh,480px)] overflow-hidden rounded-lg border border-border bg-background">
             <Editor
               height="100%"
               language={outputLanguage}
@@ -460,39 +488,11 @@ Bob Wilson,bob@example.com,35,Chicago`;
                 </div>
               }
             />
-
-            {/* Float actions on output container */}
-            {output && (
-              <div className="absolute right-6 top-3 z-10 flex items-center gap-1.5 bg-background/80 backdrop-blur p-1 rounded-lg border shadow-sm">
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={handleCopy}
-                  title={copied ? "Copied!" : "Copy output"}
-                  className="hover:bg-muted"
-                >
-                  {copied ? (
-                    <Check className="size-3 text-emerald-500" />
-                  ) : (
-                    <Copy className="size-3" />
-                  )}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={handleDownload}
-                  title={`Download ${mode === "csv-to-json" ? "JSON" : "CSV"} file`}
-                  className="hover:bg-muted"
-                >
-                  <Download className="size-3" />
-                </Button>
-              </div>
-            )}
           </div>
 
           {/* Error display */}
           {error && (
-            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3.5 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200">
               <AlertCircle className="size-4.5 text-destructive shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <h4 className="text-xs font-semibold text-destructive uppercase tracking-wider">
@@ -508,9 +508,9 @@ Bob Wilson,bob@example.com,35,Chicago`;
       </div>
 
       {/* Info Section */}
-      <div className="rounded-xl border border-border/60 bg-card p-5">
-        <h2 className="mb-3 text-sm font-semibold">About CSV ↔ JSON Conversion</h2>
-        <div className="grid gap-4 text-[13px] leading-relaxed text-muted-foreground sm:grid-cols-2">
+      <div className="rounded-2xl border border-border/50 bg-muted/20 p-3">
+        <h2 className="mb-2 text-sm font-semibold">About CSV ↔ JSON Conversion</h2>
+        <div className="grid gap-4 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
           <div className="space-y-2">
             <p>
               <strong className="text-foreground">CSV to JSON:</strong>{" "}

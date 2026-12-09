@@ -25,7 +25,7 @@ export function ToolCard({
 
   return (
     <Link href={href} className="group block">
-      <div className="relative overflow-hidden rounded-xl border border-border/60 bg-card p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-border hover:shadow-md dark:hover:border-border">
+      <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-md dark:hover:border-border">
         <div className="relative space-y-2.5">
           {/* Header */}
           <div className="flex items-start justify-between">
@@ -52,7 +52,7 @@ export function ToolCard({
             <h3 className="text-[15px] font-semibold leading-tight text-foreground transition-colors group-hover:text-foreground/80">
               {title}
             </h3>
-            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
               {description}
             </p>
           </div>

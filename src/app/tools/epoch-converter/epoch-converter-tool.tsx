@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Clock,
   Copy,
@@ -29,9 +29,28 @@ type Unit = "s" | "ms" | "us" | "ns";
 type CalcUnit = "seconds" | "minutes" | "hours" | "days" | "weeks" | "months" | "years";
 type SnippetLang = "js" | "py" | "go" | "java" | "cs" | "bash" | "sql" | "php";
 
+// --- HUMAN DATE TO TIMESTAMP ---
+const parseDateString = (text: string): Date | null => {
+  const clean = text.trim().toLowerCase();
+  if (!clean) return null;
+
+  const now = new Date();
+  if (clean === "now") return now;
+  if (clean === "today") return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (clean === "yesterday") return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (clean === "tomorrow") return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (clean === "start of year" || clean === "start of the year") return new Date(now.getFullYear(), 0, 1);
+  if (clean === "end of year" || clean === "end of the year") return new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+
+  // Parse raw text
+  const parsed = new Date(text);
+  if (!isNaN(parsed.getTime())) return parsed;
+  return null;
+};
+
 export function EpochConverterTool() {
   // --- REAL-TIME TICKER ---
-  const [tickerTime, setTickerTime] = useState<number>(0);
+  const [tickerTime, setTickerTime] = useState<number>(() => Date.now());
   const [isTickerRunning, setIsTickerRunning] = useState(true);
   const [copiedTicker, setCopiedTicker] = useState<"s" | "ms" | null>(null);
   
@@ -45,13 +64,6 @@ export function EpochConverterTool() {
   // --- CONVERTER: DATE -> TIMESTAMP ---
   const [datePickerVal, setDatePickerVal] = useState("");
   const [customDateText, setCustomDateText] = useState("");
-  const [dateError, setDateError] = useState("");
-  const [dateResults, setDateResults] = useState<{
-    s: string;
-    ms: string;
-    us: string;
-    ns: string;
-  } | null>(null);
   const [copiedDateFields, setCopiedDateFields] = useState<Record<string, boolean>>({});
 
   // --- CALCULATOR: OFFSET MATH ---
@@ -60,22 +72,12 @@ export function EpochConverterTool() {
   const [calcOp, setCalcOp] = useState<"+" | "-">("+");
   const [calcVal, setCalcVal] = useState<number>(1);
   const [calcUnit, setCalcUnit] = useState<CalcUnit>("days");
-  const [calcResult, setCalcResult] = useState<{
-    local: string;
-    utc: string;
-    s: string;
-    ms: string;
-  } | null>(null);
   const [copiedCalcFields, setCopiedCalcFields] = useState<Record<string, boolean>>({});
 
   // --- SNIPPETS LANGUAGE ---
   const [activeSnippetLang, setActiveSnippetLang] = useState<SnippetLang>("js");
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
-  // Set initial ticker value
-  useEffect(() => {
-    setTickerTime(Date.now());
-  }, []);
 
   // Update real-time clock ticker
   useEffect(() => {
@@ -199,10 +201,10 @@ export function EpochConverterTool() {
     return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   };
 
-  const getRelativeTime = (ms: number): string => {
+  const getRelativeTime = (ms: number, nowMs: number): string => {
     try {
       const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-      const now = Date.now();
+      const now = nowMs;
       const diff = ms - now;
       const absDiff = Math.abs(diff);
 
@@ -259,7 +261,7 @@ export function EpochConverterTool() {
         } else {
           localTime = date.toString();
           utcTime = date.toUTCString();
-          relativeTime = getRelativeTime(ms);
+          relativeTime = getRelativeTime(ms, tickerTime);
           isoString = date.toISOString();
           
           const doy = getDayOfYear(date);
@@ -268,40 +270,23 @@ export function EpochConverterTool() {
           leapYearStr = `${date.getFullYear()} is ${isLeapYear(date.getFullYear()) ? "" : "not "}a leap year`;
         }
       }
-    } catch (e: any) {
-      if (!tsError) setTsError(e.message || "Error formatting timestamp.");
+    } catch (e: unknown) {
+      const errMsg = e instanceof Error ? e.message : "";
+      if (!tsError) setTsError(errMsg || "Error formatting timestamp.");
     }
   }
 
-  // --- HUMAN DATE TO TIMESTAMP ---
-  const parseDateString = (text: string): Date | null => {
-    const clean = text.trim().toLowerCase();
-    if (!clean) return null;
-    
-    const now = new Date();
-    if (clean === "now") return now;
-    if (clean === "today") return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (clean === "yesterday") return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    if (clean === "tomorrow") return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    if (clean === "start of year" || clean === "start of the year") return new Date(now.getFullYear(), 0, 1);
-    if (clean === "end of year" || clean === "end of the year") return new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
-    
-    // Parse raw text
-    const parsed = new Date(text);
-    if (!isNaN(parsed.getTime())) return parsed;
-    return null;
-  };
 
-  const handleDateToTimestampConvert = useCallback(() => {
-    setDateError("");
+  // Derive date-to-timestamp results from inputs (replaces sync effect)
+  const { dateErr: dateError, results: dateResults } = useMemo(() => {
+    let dateErr = "";
+    let results: { s: string; ms: string; us: string; ns: string } | null = null;
     let dateObj: Date | null = null;
 
     if (customDateText.trim()) {
       dateObj = parseDateString(customDateText);
       if (!dateObj) {
-        setDateError("Failed to parse custom date text. Try a standard format or 'now', 'today', 'yesterday'.");
-        setDateResults(null);
-        return;
+        dateErr = "Failed to parse custom date text. Try a standard format or 'now', 'today', 'yesterday'.";
       }
     } else if (datePickerVal) {
       dateObj = new Date(datePickerVal);
@@ -309,29 +294,18 @@ export function EpochConverterTool() {
 
     if (dateObj && !isNaN(dateObj.getTime())) {
       const msVal = dateObj.getTime();
-      setDateResults({
+      results = {
         s: Math.floor(msVal / 1000).toString(),
         ms: msVal.toString(),
         us: (msVal * 1000).toString(),
         ns: (msVal * 1000000).toString(),
-      });
-    } else {
-      setDateResults(null);
-      if (!customDateText.trim() && !datePickerVal) {
-        setDateError("Please select a date or enter custom date text.");
-      }
+      };
+    } else if (!customDateText.trim() && !datePickerVal) {
+      dateErr = "Please select a date or enter custom date text.";
     }
-  }, [customDateText, datePickerVal]);
 
-  // Keep date-to-timestamp synchronized when typing custom or picker
-  useEffect(() => {
-    if (datePickerVal || customDateText) {
-      handleDateToTimestampConvert();
-    } else {
-      setDateResults(null);
-      setDateError("");
-    }
-  }, [datePickerVal, customDateText, handleDateToTimestampConvert]);
+    return { dateErr, results };
+  }, [customDateText, datePickerVal]);
 
   const loadPresetDateText = (preset: string) => {
     setDatePickerVal("");
@@ -339,7 +313,7 @@ export function EpochConverterTool() {
   };
 
   // --- OFFSET MATH CALCULATOR ---
-  const runCalculator = useCallback(() => {
+  const calcResult = useMemo(() => {
     let baseDate: Date;
     if (calcBaseMode === "now") {
       baseDate = new Date();
@@ -355,10 +329,7 @@ export function EpochConverterTool() {
       baseDate = new Date();
     }
 
-    if (isNaN(baseDate.getTime())) {
-      setCalcResult(null);
-      return;
-    }
+    if (isNaN(baseDate.getTime())) return null;
 
     const d = new Date(baseDate.getTime());
     const mult = calcOp === "+" ? 1 : -1;
@@ -388,17 +359,13 @@ export function EpochConverterTool() {
         break;
     }
 
-    setCalcResult({
+    return {
       local: d.toString(),
       utc: d.toUTCString(),
       s: Math.floor(d.getTime() / 1000).toString(),
       ms: d.getTime().toString(),
-    });
+    };
   }, [calcBaseMode, calcCustomDate, calcOp, calcVal, calcUnit, timestampInput, activeUnit, tsError]);
-
-  useEffect(() => {
-    runCalculator();
-  }, [runCalculator]);
 
   // --- CODE SNIPPETS CHEATSHEETS ---
   const snippets: Record<SnippetLang, { title: string; code: string }> = {
@@ -541,7 +508,7 @@ echo $dateStr;`
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="Epoch / Unix Timestamp Converter"
         description="Parse, convert, and calculate Unix timestamps across s, ms, us, and ns"
@@ -549,9 +516,9 @@ echo $dateStr;`
       />
 
       {/* Real-time Ticker Widget */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-muted/30 p-5">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-muted/30 p-3">
         
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <span className="flex items-center gap-2 text-xs font-semibold text-[#c5030c] uppercase tracking-widest dark:text-[#c5030c]">
               <span className="relative flex size-2">
@@ -656,7 +623,7 @@ echo $dateStr;`
       </div>
 
       {/* Interactive Tabs */}
-      <Tabs defaultValue="ts-to-date" className="space-y-5">
+      <Tabs defaultValue="ts-to-date" className="space-y-3">
         <TabsList className="grid w-full grid-cols-3 md:w-fit">
           <TabsTrigger value="ts-to-date" className="text-xs sm:text-sm">
             Timestamp ➔ Date
@@ -672,16 +639,23 @@ echo $dateStr;`
         {/* ============================================== */}
         {/* TABS: TIMESTAMP TO DATE                        */}
         {/* ============================================== */}
-        <TabsContent value="ts-to-date" className="space-y-4">
-          <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <TabsContent value="ts-to-date" className="space-y-3">
+          <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
               
               {/* Input section */}
               <div className="flex-1 space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="timestamp-input" className="text-sm font-semibold">
-                    Enter Timestamp
-                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="timestamp-input" className="text-sm font-semibold">
+                      Enter Timestamp
+                    </Label>
+                    {timestampInput.trim() && isAutoUnit && (
+                      <Badge variant="secondary" className="bg-[#c5030c]/10 text-[#c5030c] dark:text-[#c5030c] border-none text-[10px] h-6 px-2">
+                        Auto: {activeUnit === "s" ? "s" : activeUnit === "ms" ? "ms" : activeUnit === "us" ? "μs" : "ns"}
+                      </Badge>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5">
                     <Button
                       variant="ghost"
@@ -705,22 +679,13 @@ echo $dateStr;`
                   </div>
                 </div>
 
-                <div className="relative">
-                  <Input
-                    id="timestamp-input"
-                    value={timestampInput}
-                    onChange={(e) => handleTimestampChange(e.target.value)}
-                    placeholder="e.g. 1782236400 or 1782236400000..."
-                    className="h-10 font-mono text-base pr-20"
-                  />
-                  <div className="absolute right-2.5 top-1.5 flex items-center gap-1">
-                    {timestampInput.trim() && isAutoUnit && (
-                      <Badge variant="secondary" className="bg-[#c5030c]/10 text-[#c5030c] dark:text-[#c5030c] border-none text-[10px] h-6 px-2">
-                        Auto: {activeUnit === "s" ? "s" : activeUnit === "ms" ? "ms" : activeUnit === "us" ? "μs" : "ns"}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
+                <Input
+                  id="timestamp-input"
+                  value={timestampInput}
+                  onChange={(e) => handleTimestampChange(e.target.value)}
+                  placeholder="e.g. 1782236400 or 1782236400000..."
+                  className="h-10 font-mono text-base"
+                />
               </div>
 
               {/* Time Unit Manual Selection Selector */}
@@ -763,7 +728,7 @@ echo $dateStr;`
 
             {/* Error display */}
             {tsError && (
-              <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3.5 flex items-start gap-2.5">
+              <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 flex items-start gap-2.5">
                 <AlertCircle className="size-4 text-destructive shrink-0 mt-0.5" />
                 <span className="text-xs font-medium text-destructive">{tsError}</span>
               </div>
@@ -771,150 +736,150 @@ echo $dateStr;`
 
             {/* Conversions Output Grid */}
             {timestampInput.trim() && !tsError && (
-              <div className="pt-2 space-y-4">
+              <div className="pt-2 space-y-3">
                 <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
                   <ChevronRight className="size-3.5 text-[#c5030c]" />
                   Calculated Date &amp; Time
                 </h3>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   
                   {/* Local Time Card */}
-                  <div className="relative overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3.5 transition-all hover:bg-muted/30">
-                    <div className="space-y-1">
+                  <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3 transition-all hover:bg-muted/30">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Local Time Zone</span>
-                      <div className="font-mono text-[13px] font-semibold text-foreground leading-normal break-words pr-8">
-                        {localTime}
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleCopyFieldValue("local", localTime)}
+                        className="shrink-0 hover:bg-background/80"
+                        title="Copy local time"
+                      >
+                        {copiedFields["local"] ? (
+                          <Check className="size-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => handleCopyFieldValue("local", localTime)}
-                      className="absolute right-2 top-2 hover:bg-background/80"
-                      title="Copy local time"
-                    >
-                      {copiedFields["local"] ? (
-                        <Check className="size-3 text-emerald-500" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                    </Button>
+                    <div className="mt-1 font-mono text-xs font-semibold text-foreground leading-normal break-words">
+                      {localTime}
+                    </div>
                   </div>
 
                   {/* UTC / GMT Card */}
-                  <div className="relative overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3.5 transition-all hover:bg-muted/30">
-                    <div className="space-y-1">
+                  <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3 transition-all hover:bg-muted/30">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">GMT / UTC Time</span>
-                      <div className="font-mono text-[13px] font-semibold text-foreground leading-normal break-words pr-8">
-                        {utcTime}
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleCopyFieldValue("utc", utcTime)}
+                        className="shrink-0 hover:bg-background/80"
+                        title="Copy GMT time"
+                      >
+                        {copiedFields["utc"] ? (
+                          <Check className="size-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => handleCopyFieldValue("utc", utcTime)}
-                      className="absolute right-2 top-2 hover:bg-background/80"
-                      title="Copy GMT time"
-                    >
-                      {copiedFields["utc"] ? (
-                        <Check className="size-3 text-emerald-500" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                    </Button>
+                    <div className="mt-1 font-mono text-xs font-semibold text-foreground leading-normal break-words">
+                      {utcTime}
+                    </div>
                   </div>
 
                   {/* Relative Time Card */}
-                  <div className="relative overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3.5 transition-all hover:bg-muted/30">
-                    <div className="space-y-1">
+                  <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3 transition-all hover:bg-muted/30">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Relative Time</span>
-                      <div className="font-mono text-[13px] font-semibold text-[#c5030c] dark:text-[#c5030c] leading-normal pr-8">
-                        {relativeTime}
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleCopyFieldValue("relative", relativeTime)}
+                        className="shrink-0 hover:bg-background/80"
+                        title="Copy relative time"
+                      >
+                        {copiedFields["relative"] ? (
+                          <Check className="size-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => handleCopyFieldValue("relative", relativeTime)}
-                      className="absolute right-2 top-2 hover:bg-background/80"
-                      title="Copy relative time"
-                    >
-                      {copiedFields["relative"] ? (
-                        <Check className="size-3 text-emerald-500" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                    </Button>
+                    <div className="mt-1 font-mono text-xs font-semibold text-[#c5030c] dark:text-[#c5030c] leading-normal">
+                      {relativeTime}
+                    </div>
                   </div>
 
                   {/* ISO 8601 Card */}
-                  <div className="relative overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3.5 transition-all hover:bg-muted/30">
-                    <div className="space-y-1">
+                  <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3 transition-all hover:bg-muted/30">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">ISO 8601 String</span>
-                      <div className="font-mono text-[13px] font-semibold text-foreground leading-normal break-all pr-8">
-                        {isoString}
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleCopyFieldValue("iso", isoString)}
+                        className="shrink-0 hover:bg-background/80"
+                        title="Copy ISO string"
+                      >
+                        {copiedFields["iso"] ? (
+                          <Check className="size-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => handleCopyFieldValue("iso", isoString)}
-                      className="absolute right-2 top-2 hover:bg-background/80"
-                      title="Copy ISO string"
-                    >
-                      {copiedFields["iso"] ? (
-                        <Check className="size-3 text-emerald-500" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                    </Button>
+                    <div className="mt-1 font-mono text-xs font-semibold text-foreground leading-normal break-all">
+                      {isoString}
+                    </div>
                   </div>
 
                   {/* Day/Week Stats Card */}
-                  <div className="relative overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3.5 transition-all hover:bg-muted/30">
-                    <div className="space-y-1">
+                  <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3 transition-all hover:bg-muted/30">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Day &amp; Week Information</span>
-                      <div className="font-mono text-[13px] font-semibold text-foreground leading-normal pr-8">
-                        {metadataStr}
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleCopyFieldValue("meta", metadataStr)}
+                        className="shrink-0 hover:bg-background/80"
+                        title="Copy details"
+                      >
+                        {copiedFields["meta"] ? (
+                          <Check className="size-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => handleCopyFieldValue("meta", metadataStr)}
-                      className="absolute right-2 top-2 hover:bg-background/80"
-                      title="Copy details"
-                    >
-                      {copiedFields["meta"] ? (
-                        <Check className="size-3 text-emerald-500" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                    </Button>
+                    <div className="mt-1 font-mono text-xs font-semibold text-foreground leading-normal">
+                      {metadataStr}
+                    </div>
                   </div>
 
                   {/* Leap Year Card */}
-                  <div className="relative overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3.5 transition-all hover:bg-muted/30">
-                    <div className="space-y-1">
+                  <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3 transition-all hover:bg-muted/30">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Leap Year Status</span>
-                      <div className="font-mono text-[13px] font-semibold text-foreground leading-normal pr-8">
-                        {leapYearStr}
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleCopyFieldValue("leap", leapYearStr)}
+                        className="shrink-0 hover:bg-background/80"
+                        title="Copy leap status"
+                      >
+                        {copiedFields["leap"] ? (
+                          <Check className="size-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => handleCopyFieldValue("leap", leapYearStr)}
-                      className="absolute right-2 top-2 hover:bg-background/80"
-                      title="Copy leap status"
-                    >
-                      {copiedFields["leap"] ? (
-                        <Check className="size-3 text-emerald-500" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                    </Button>
+                    <div className="mt-1 font-mono text-xs font-semibold text-foreground leading-normal">
+                      {leapYearStr}
+                    </div>
                   </div>
 
                 </div>
@@ -922,7 +887,7 @@ echo $dateStr;`
             )}
 
             {!timestampInput.trim() && (
-              <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground/60 border border-dashed border-border rounded-xl">
+              <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground/60 border border-dashed border-border rounded-xl">
                 <Clock className="size-8 mb-2.5 stroke-1 text-muted-foreground/40" />
                 <p className="text-sm">Enter a Unix timestamp to view converted date formats.</p>
               </div>
@@ -933,13 +898,13 @@ echo $dateStr;`
         {/* ============================================== */}
         {/* TABS: DATE TO TIMESTAMP                        */}
         {/* ============================================== */}
-        <TabsContent value="date-to-ts" className="space-y-4">
-          <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
+        <TabsContent value="date-to-ts" className="space-y-3">
+          <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
             
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               
               {/* Left Column: Input Panel */}
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div className="space-y-2">
                   <Label htmlFor="datetime-picker" className="text-sm font-semibold flex items-center gap-1.5">
                     <Calendar className="size-4 text-[#c5030c]" />
@@ -1010,7 +975,7 @@ echo $dateStr;`
                 </h3>
 
                 {dateResults ? (
-                  <div className="space-y-3 rounded-xl border border-border bg-muted/15 p-4.5">
+                  <div className="space-y-2 rounded-xl border border-border bg-muted/15 p-3">
                     
                     {/* Seconds Result */}
                     <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1112,7 +1077,7 @@ echo $dateStr;`
 
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground/60 border border-dashed border-border rounded-xl h-[280px]">
+                  <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground/60 border border-dashed border-border rounded-xl h-[200px]">
                     <Calendar className="size-7 mb-2 stroke-1 text-muted-foreground/40" />
                     <p className="text-xs px-6 leading-relaxed">Choose a date value on the left to see Unix timestamps populated dynamically.</p>
                   </div>
@@ -1128,12 +1093,12 @@ echo $dateStr;`
         {/* ============================================== */}
         {/* TABS: TIME CALCULATOR                          */}
         {/* ============================================== */}
-        <TabsContent value="calc" className="space-y-4">
-          <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
+        <TabsContent value="calc" className="space-y-3">
+          <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
             
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               {/* Left Column: Calculation settings */}
-              <div className="space-y-4">
+              <div className="space-y-3">
                 
                 {/* Base Date Mode */}
                 <div className="space-y-2">
@@ -1182,7 +1147,7 @@ echo $dateStr;`
                 )}
 
                 {/* Arithmetic Parameters */}
-                <div className="grid grid-cols-12 gap-3">
+                <div className="grid grid-cols-12 gap-2">
                   
                   {/* Sign Toggle */}
                   <div className="col-span-3 space-y-2">
@@ -1253,87 +1218,90 @@ echo $dateStr;`
                 </h3>
 
                 {calcResult ? (
-                  <div className="space-y-3.5 rounded-xl border border-border bg-muted/15 p-4.5">
+                  <div className="space-y-2 rounded-xl border border-border bg-muted/15 p-3">
                     
                     {/* New Local Time */}
-                    <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background/50 p-3 pr-10">
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Calculated Local Date</span>
-                      <span className="font-mono text-[13px] font-semibold text-foreground leading-normal break-words">{calcResult.local}</span>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => handleCopyCalcField("local", calcResult.local)}
-                        className="absolute right-2 top-2 hover:bg-background"
-                        title="Copy date"
-                      >
-                        {copiedCalcFields["local"] ? (
-                          <Check className="size-3 text-emerald-500" />
-                        ) : (
-                          <Copy className="size-3" />
-                        )}
-                      </Button>
-                    </div>
-
-                    {/* New UTC Time */}
-                    <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background/50 p-3 pr-10">
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Calculated UTC Date</span>
-                      <span className="font-mono text-[13px] font-semibold text-foreground leading-normal break-words">{calcResult.utc}</span>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => handleCopyCalcField("utc", calcResult.utc)}
-                        className="absolute right-2 top-2 hover:bg-background"
-                        title="Copy date"
-                      >
-                        {copiedCalcFields["utc"] ? (
-                          <Check className="size-3 text-emerald-500" />
-                        ) : (
-                          <Copy className="size-3" />
-                        )}
-                      </Button>
-                    </div>
-
-                    {/* New Timestamp Result */}
-                    <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background/50 p-3 pr-10">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">New Unix Epoch (s)</span>
-                      </div>
-                      <span className="font-mono text-base font-extrabold tracking-tight tabular-nums text-[#c5030c] dark:text-[#c5030c] block pt-0.5">{calcResult.s}</span>
-                      
-                      <div className="absolute right-2 top-2.5 flex items-center gap-1">
+                    <div className="overflow-hidden rounded-lg border border-border/60 bg-background/50 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Calculated Local Date</span>
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          onClick={() => handleCopyCalcField("ts", calcResult.s)}
-                          className="hover:bg-background"
-                          title="Copy timestamp"
+                          onClick={() => handleCopyCalcField("local", calcResult.local)}
+                          className="shrink-0 hover:bg-background"
+                          title="Copy date"
                         >
-                          {copiedCalcFields["ts"] ? (
+                          {copiedCalcFields["local"] ? (
                             <Check className="size-3 text-emerald-500" />
                           ) : (
                             <Copy className="size-3" />
                           )}
                         </Button>
+                      </div>
+                      <span className="mt-1 block font-mono text-xs font-semibold text-foreground leading-normal break-words">{calcResult.local}</span>
+                    </div>
+
+                    {/* New UTC Time */}
+                    <div className="overflow-hidden rounded-lg border border-border/60 bg-background/50 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Calculated UTC Date</span>
                         <Button
                           variant="ghost"
-                          size="xs"
-                          onClick={() => {
-                            setTimestampInput(calcResult.s);
-                            setActiveUnit("s");
-                            setIsAutoUnit(false);
-                            setTsError("");
-                          }}
-                          className="h-6 text-[10px] text-[#c5030c]"
-                          title="Send this resulting timestamp into the main converter"
+                          size="icon-xs"
+                          onClick={() => handleCopyCalcField("utc", calcResult.utc)}
+                          className="shrink-0 hover:bg-background"
+                          title="Copy date"
                         >
-                          Use in Converter
+                          {copiedCalcFields["utc"] ? (
+                            <Check className="size-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="size-3" />
+                          )}
                         </Button>
                       </div>
+                      <span className="mt-1 block font-mono text-xs font-semibold text-foreground leading-normal break-words">{calcResult.utc}</span>
+                    </div>
+
+                    {/* New Timestamp Result */}
+                    <div className="overflow-hidden rounded-lg border border-border/60 bg-background/50 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">New Unix Epoch (s)</span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => handleCopyCalcField("ts", calcResult.s)}
+                            className="hover:bg-background"
+                            title="Copy timestamp"
+                          >
+                            {copiedCalcFields["ts"] ? (
+                              <Check className="size-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => {
+                              setTimestampInput(calcResult.s);
+                              setActiveUnit("s");
+                              setIsAutoUnit(false);
+                              setTsError("");
+                            }}
+                            className="h-6 text-[10px] text-[#c5030c]"
+                            title="Send this resulting timestamp into the main converter"
+                          >
+                            Use in Converter
+                          </Button>
+                        </div>
+                      </div>
+                      <span className="font-mono text-base font-extrabold tracking-tight tabular-nums text-[#c5030c] dark:text-[#c5030c] block pt-0.5">{calcResult.s}</span>
                     </div>
 
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground/60 border border-dashed border-border rounded-xl h-[260px]">
+                  <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground/60 border border-dashed border-border rounded-xl h-[200px]">
                     <RefreshCw className="size-7 mb-2 stroke-1 text-muted-foreground/40 animate-spin" />
                     <p className="text-xs">Processing calculation offset...</p>
                   </div>
@@ -1348,13 +1316,13 @@ echo $dateStr;`
       </Tabs>
 
       {/* Cheatsheets programming section */}
-      <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
+      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
         <h2 className="text-sm font-bold flex items-center gap-2">
-          <Code className="size-4.5 text-[#c5030c]" />
+          <Code className="size-4 text-[#c5030c]" />
           Retrieve Epoch in Programming Languages
         </h2>
 
-        <div className="flex flex-col gap-4.5 md:flex-row">
+        <div className="flex flex-col gap-3 md:flex-row">
           {/* List panel */}
           <div className="flex flex-wrap md:flex-col gap-1 w-full md:w-[180px] shrink-0">
             {(Object.keys(snippets) as SnippetLang[]).map((lang) => (
@@ -1377,12 +1345,12 @@ echo $dateStr;`
 
           {/* Code viewport */}
           <div className="flex-1 min-w-0">
-            <div className="relative rounded-xl border border-border/80 bg-muted/30 p-4 font-mono text-[12.5px] leading-relaxed text-foreground whitespace-pre-wrap break-normal overflow-x-auto">
+            <div className="mb-2 flex items-center justify-end">
               <Button
                 variant="outline"
                 size="xs"
                 onClick={handleCopySnippet}
-                className="absolute right-3 top-3 h-7 bg-background/50 hover:bg-background"
+                className="h-7 bg-background/50 hover:bg-background"
                 title="Copy snippet"
               >
                 {copiedSnippet ? (
@@ -1397,6 +1365,8 @@ echo $dateStr;`
                   </>
                 )}
               </Button>
+            </div>
+            <div className="rounded-xl border border-border/80 bg-muted/30 p-3 font-mono text-xs leading-relaxed text-foreground whitespace-pre-wrap break-normal overflow-x-auto">
               <code>{snippets[activeSnippetLang].code}</code>
             </div>
           </div>
@@ -1404,13 +1374,13 @@ echo $dateStr;`
       </div>
 
       {/* Explanatory Info Section */}
-      <div className="rounded-xl border border-border/60 bg-card p-5">
-        <h2 className="mb-3.5 text-sm font-bold flex items-center gap-2">
-          <BookOpen className="size-4.5 text-[#c5030c]" />
+      <div className="rounded-xl border border-border/60 bg-card p-3">
+        <h2 className="mb-2 text-sm font-bold flex items-center gap-2">
+          <BookOpen className="size-4 text-[#c5030c]" />
           About Unix Epoch Time
         </h2>
-        <div className="grid gap-5 text-[13px] leading-relaxed text-muted-foreground sm:grid-cols-2">
-          <div className="space-y-2.5">
+        <div className="grid gap-4 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
+          <div className="space-y-2">
             <p>
               <strong className="text-foreground">What is Epoch Time?</strong>{" "}
               The Unix epoch (or Unix time / POSIX time) is a system for describing a point in time. It is defined as the number of **seconds** that have elapsed since the **Unix epoch** (00:00:00 UTC on January 1, 1970), minus leap seconds.
@@ -1425,7 +1395,7 @@ echo $dateStr;`
               </ul>
             </div>
           </div>
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <p>
               <strong className="text-foreground">The Year 2038 Problem (Y2K38):</strong> On January 19, 2038, 32-bit signed integer representations of Unix time will overflow (`2,147,483,647` seconds), resetting the clock to 1901. Modern systems utilize 64-bit integers instead, extending the maximum epoch limit by billions of years.
             </p>

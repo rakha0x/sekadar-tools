@@ -13,15 +13,21 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">("dark");
-
-  useEffect(() => {
-    const stored = localStorage.getItem("theme") as Theme | null;
-    if (stored) {
-      setThemeState(stored);
-    }
-  }, []);
+  const [theme, setThemeState] = useState<Theme>(() => {
+    const stored =
+      typeof window === "undefined"
+        ? null
+        : (localStorage.getItem("theme") as Theme | null);
+    return stored ?? "system";
+  });
+  const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(
+    () =>
+      typeof window === "undefined"
+        ? "dark"
+        : window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light"
+  );
 
   useEffect(() => {
     const root = document.documentElement;

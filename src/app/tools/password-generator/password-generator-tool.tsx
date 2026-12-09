@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import {
   Copy,
   Check,
@@ -76,7 +76,7 @@ export default function PasswordGeneratorTool() {
   const [useUpper, setUseUpper] = useState(true);
   const [useNumber, setUseNumber] = useState(true);
   const [useSymbol, setUseSymbol] = useState(true);
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState<string>(() => generatePassword(16, true, true, true, true));
   const [copied, setCopied] = useState(false);
 
   const generateAndSetPassword = useCallback(() => {
@@ -84,9 +84,30 @@ export default function PasswordGeneratorTool() {
     setPassword(newPassword);
   }, [length, useLower, useUpper, useNumber, useSymbol]);
 
-  useEffect(() => {
-    generateAndSetPassword();
-  }, [generateAndSetPassword]);
+  const handleLengthChange = (value: number) => {
+    setLength(value);
+    setPassword(generatePassword(value, useLower, useUpper, useNumber, useSymbol));
+  };
+
+  const handleToggleLower = (value: boolean) => {
+    setUseLower(value);
+    setPassword(generatePassword(length, value, useUpper, useNumber, useSymbol));
+  };
+
+  const handleToggleUpper = (value: boolean) => {
+    setUseUpper(value);
+    setPassword(generatePassword(length, useLower, value, useNumber, useSymbol));
+  };
+
+  const handleToggleNumber = (value: boolean) => {
+    setUseNumber(value);
+    setPassword(generatePassword(length, useLower, useUpper, value, useSymbol));
+  };
+
+  const handleToggleSymbol = (value: boolean) => {
+    setUseSymbol(value);
+    setPassword(generatePassword(length, useLower, useUpper, useNumber, value));
+  };
 
   const handleCopy = async () => {
     if (!password) return;
@@ -111,14 +132,14 @@ export default function PasswordGeneratorTool() {
   const noOptionSelected = !useLower && !useUpper && !useNumber && !useSymbol;
 
   const charOptions = [
-    { id: "lower", label: "Lowercase (a-z)", checked: useLower, onChange: setUseLower },
-    { id: "upper", label: "Uppercase (A-Z)", checked: useUpper, onChange: setUseUpper },
-    { id: "number", label: "Numbers (0-9)", checked: useNumber, onChange: setUseNumber },
-    { id: "symbol", label: "Symbols (!@#$)", checked: useSymbol, onChange: setUseSymbol },
+    { id: "lower", label: "Lowercase (a-z)", checked: useLower, onChange: handleToggleLower },
+    { id: "upper", label: "Uppercase (A-Z)", checked: useUpper, onChange: handleToggleUpper },
+    { id: "number", label: "Numbers (0-9)", checked: useNumber, onChange: handleToggleNumber },
+    { id: "symbol", label: "Symbols (!@#$)", checked: useSymbol, onChange: handleToggleSymbol },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="Password Generator"
         description="Generate secure random passwords with customizable length and character options"
@@ -126,7 +147,7 @@ export default function PasswordGeneratorTool() {
       />
 
       {/* Generated Password Display */}
-      <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
+      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
         <div className="flex items-center justify-between">
           <Label className="text-sm font-medium">Generated Password</Label>
           <div className="flex items-center gap-1.5">
@@ -143,7 +164,7 @@ export default function PasswordGeneratorTool() {
         </div>
 
         <div className="relative">
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-4">
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-3">
             <span className="flex-1 select-all break-all font-mono text-base font-semibold tracking-wide sm:text-lg">
               {password || "—"}
             </span>
@@ -185,11 +206,11 @@ export default function PasswordGeneratorTool() {
       </div>
 
       {/* Configuration */}
-      <div className="rounded-xl border border-border/60 bg-card p-5 space-y-5">
+      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
         <h2 className="text-sm font-semibold">Configuration</h2>
 
         {/* Length Slider */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="password-length" className="text-sm font-medium">
               Password Length
@@ -204,7 +225,7 @@ export default function PasswordGeneratorTool() {
             min={4}
             max={64}
             value={length}
-            onChange={(e) => setLength(Number(e.target.value))}
+            onChange={(e) => handleLengthChange(Number(e.target.value))}
             className="h-2 w-full cursor-pointer appearance-none rounded-full bg-muted [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#c5030c] [&::-webkit-slider-thumb]:shadow-sm"
           />
           <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
@@ -220,7 +241,7 @@ export default function PasswordGeneratorTool() {
             {charOptions.map((option) => (
               <label
                 key={option.id}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border border-border/60 bg-muted/20 px-3.5 py-2.5 transition-colors hover:bg-muted/40 has-[:checked]:border-[#c5030c]/30 has-[:checked]:bg-[#c5030c]/5"
+                className="flex cursor-pointer items-center gap-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 transition-colors hover:bg-muted/40 has-[:checked]:border-[#c5030c]/30 has-[:checked]:bg-[#c5030c]/5"
               >
                 <input
                   type="checkbox"
@@ -246,9 +267,9 @@ export default function PasswordGeneratorTool() {
       </div>
 
       {/* Info Section */}
-      <div className="rounded-xl border border-border/60 bg-card p-5">
-        <h2 className="mb-3 text-sm font-semibold">About Password Security</h2>
-        <div className="grid gap-4 text-[13px] leading-relaxed text-muted-foreground sm:grid-cols-2">
+      <div className="rounded-xl border border-border/60 bg-card p-3">
+        <h2 className="mb-2 text-sm font-semibold">About Password Security</h2>
+        <div className="grid gap-2 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
           <div className="space-y-2">
             <p>
               <strong className="text-foreground">Client-side Generation:</strong>{" "}
@@ -275,7 +296,7 @@ export default function PasswordGeneratorTool() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Badge variant="secondary" className="text-[11px] font-normal">
             Web Crypto API
           </Badge>

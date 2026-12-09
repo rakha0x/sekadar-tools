@@ -231,7 +231,7 @@ export function ColorPickerTool() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="Color Picker"
         description="Pick colors, generate shades & tints, explore harmonies, build gradients, check contrast, and simulate color blindness."
@@ -239,8 +239,8 @@ export function ColorPickerTool() {
       />
 
       {/* Color preview + native picker */}
-      <div className="rounded-xl border border-border/60 bg-card p-5">
-        <div className="flex items-center gap-4">
+      <div className="rounded-xl border border-border/60 bg-card p-3">
+        <div className="flex items-center gap-3">
           <div className="relative size-14 overflow-hidden rounded-xl border border-border/60 shadow-sm shrink-0">
             <input
               type="color"
@@ -269,10 +269,10 @@ export function ColorPickerTool() {
       </div>
 
       {/* Tab Content */}
-      <div className="rounded-xl border border-border/60 bg-card p-5">
+      <div className="rounded-xl border border-border/60 bg-card p-3">
         {activeTab === "converter" && (
-          <div className="space-y-4">
-            <h2 className="text-sm font-semibold mb-3">Color Formats</h2>
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold mb-2">Color Formats</h2>
             {([
               { id: "hex", label: "HEX", value: hex, placeholder: "#000000" },
               { id: "rgb", label: "RGB", value: rgb, placeholder: "rgb(0, 0, 0)" },
@@ -304,10 +304,10 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "shades" && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <h2 className="text-sm font-semibold">Shades & Tints</h2>
             <p className="text-xs text-muted-foreground">From lightest tint to darkest shade. Click any swatch to copy its hex value.</p>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2">
               {shades.map((shade, i) => (
                 <Swatch key={i} color={shade} label={i === 0 ? "Lightest" : i === shades.length - 1 ? "Darkest" : undefined} onCopy={handleCopy} />
               ))}
@@ -321,13 +321,13 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "harmonies" && (
-          <div className="space-y-6">
+          <div className="space-y-4">
             <h2 className="text-sm font-semibold">Color Harmonies</h2>
             <p className="text-xs text-muted-foreground">Based on color wheel relationships. Click any swatch to copy.</p>
             {Object.entries(harmonies).map(([name, colors]) => (
               <div key={name} className="space-y-2">
                 <h3 className="text-xs font-medium capitalize">{name.replace(/([A-Z])/g, " $1")}</h3>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2">
                   {colors.map((c, i) => (
                     <Swatch key={i} color={c} onCopy={handleCopy} />
                   ))}
@@ -338,14 +338,14 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "gradient" && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <h2 className="text-sm font-semibold">Gradient Builder</h2>
             <div
-              className="h-32 w-full rounded-xl border border-border/60 shadow-inner"
+              className="h-24 w-full rounded-xl border border-border/60 shadow-inner"
               style={{ background: gradientCSS }}
             />
             <div className="space-y-3">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <Label className="text-xs font-medium w-14 shrink-0">Angle</Label>
                 <Input
                   type="number"
@@ -415,10 +415,10 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "contrast" && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <h2 className="text-sm font-semibold">Contrast Checker</h2>
             <p className="text-xs text-muted-foreground">Check WCAG contrast ratio between two colors.</p>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium">Foreground</Label>
                 <div className="flex items-center gap-2">
@@ -455,7 +455,7 @@ export function ColorPickerTool() {
 
             {/* Preview */}
             <div
-              className="rounded-xl p-6 border border-border/60"
+              className="rounded-xl p-4 border border-border/60"
               style={{ backgroundColor: contrastBg }}
             >
               <p className="text-2xl font-bold" style={{ color: contrastFg }}>
@@ -468,7 +468,7 @@ export function ColorPickerTool() {
 
             {/* Ratio */}
             <div className="text-center">
-              <p className="text-3xl font-bold">{contrastRatio.toFixed(2)}:1</p>
+              <p className="text-2xl font-bold">{contrastRatio.toFixed(2)}:1</p>
               <p className="text-xs text-muted-foreground mt-1">Contrast Ratio</p>
             </div>
 
@@ -482,7 +482,7 @@ export function ColorPickerTool() {
               ]).map((item) => (
                 <div
                   key={item.label}
-                  className={`rounded-lg p-3 text-center border ${
+                  className={`rounded-lg p-2 text-center border ${
                     item.pass
                       ? "border-emerald-500/30 bg-emerald-500/10"
                       : "border-red-500/30 bg-red-500/10"
@@ -499,15 +499,15 @@ export function ColorPickerTool() {
         )}
 
         {activeTab === "blindness" && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <h2 className="text-sm font-semibold">Color Blindness Simulation</h2>
             <p className="text-xs text-muted-foreground">
               See how the current color appears to people with different types of color vision deficiency.
             </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-border/60 p-4 space-y-2">
-                <div className="flex items-center gap-3">
-                  <div className="size-12 rounded-lg border border-border/60" style={{ backgroundColor: currentColor }} />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="rounded-xl border border-border/60 p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="size-10 rounded-lg border border-border/60" style={{ backgroundColor: currentColor }} />
                   <div>
                     <p className="text-xs font-medium">Normal Vision</p>
                     <p className="text-[10px] font-mono text-muted-foreground">{currentColor}</p>
@@ -520,9 +520,9 @@ export function ColorPickerTool() {
                 { key: "tritanopia" as const, label: "Tritanopia", desc: "Blue-blind (~0.003%)" },
                 { key: "achromatopsia" as const, label: "Achromatopsia", desc: "Total color blindness" },
               ]).map((type) => (
-                <div key={type.key} className="rounded-xl border border-border/60 p-4 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <div className="size-12 rounded-lg border border-border/60" style={{ backgroundColor: blindness[type.key] }} />
+                <div key={type.key} className="rounded-xl border border-border/60 p-3 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="size-10 rounded-lg border border-border/60" style={{ backgroundColor: blindness[type.key] }} />
                     <div>
                       <p className="text-xs font-medium">{type.label}</p>
                       <p className="text-[10px] text-muted-foreground">{type.desc}</p>
@@ -535,7 +535,7 @@ export function ColorPickerTool() {
             {/* Side-by-side comparison bar */}
             <div className="space-y-1.5">
               <p className="text-xs font-medium">Side-by-side Comparison</p>
-              <div className="flex h-10 rounded-lg overflow-hidden border border-border/60">
+              <div className="flex h-8 rounded-lg overflow-hidden border border-border/60">
                 <div className="flex-1" style={{ backgroundColor: currentColor }} title="Normal" />
                 <div className="flex-1" style={{ backgroundColor: blindness.protanopia }} title="Protanopia" />
                 <div className="flex-1" style={{ backgroundColor: blindness.deuteranopia }} title="Deuteranopia" />

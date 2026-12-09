@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import {
   Copy,
   Check,
@@ -149,7 +149,7 @@ const VERSION_KEYS: UUIDVersion[] = ["v1", "v4", "v7", "nil"];
 
 export default function UUIDGeneratorTool() {
   const [activeVersion, setActiveVersion] = useState<UUIDVersion>("v4");
-  const [uuid, setUuid] = useState<string>("");
+  const [uuid, setUuid] = useState<string>(() => versions.v4.generate());
   const [copied, setCopied] = useState(false);
   const [bulkCount, setBulkCount] = useState(5);
   const [bulkList, setBulkList] = useState<string[]>([]);
@@ -158,13 +158,9 @@ export default function UUIDGeneratorTool() {
 
   const config = versions[activeVersion];
 
-  // Generate UUID after mount (like password generator)
-  useEffect(() => {
-    setUuid(versions[activeVersion].generate());
-  }, [activeVersion]);
-
   const handleSelectVersion = useCallback((v: UUIDVersion) => {
     setActiveVersion(v);
+    setUuid(versions[v].generate());
     setCopied(false);
     setBulkList([]);
     setCopiedBulkIndex(null);
@@ -244,7 +240,7 @@ export default function UUIDGeneratorTool() {
 
 
 
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="UUID Generator"
         description="Generate universally unique identifiers — v1, v4, v7, and Nil"
@@ -257,7 +253,7 @@ export default function UUIDGeneratorTool() {
           <button
             key={v}
             onClick={() => handleSelectVersion(v)}
-            className={`flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${activeVersion === v
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${activeVersion === v
               ? "border-[#c5030c]/30 bg-[#c5030c]/5 text-[#c5030c] dark:border-[#c5030c]/40 dark:bg-[#c5030c]/10"
               : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground"
               }`}
@@ -269,7 +265,7 @@ export default function UUIDGeneratorTool() {
       </div>
 
       {/* Main Display */}
-      <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
+      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${config.badgeClass}`}>
@@ -287,7 +283,7 @@ export default function UUIDGeneratorTool() {
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-4">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-3">
           <span className="flex-1 select-all break-all font-mono text-base font-semibold tracking-wide sm:text-lg">
             {uuid || "—"}
           </span>
@@ -305,10 +301,10 @@ export default function UUIDGeneratorTool() {
       </div>
 
       {/* Bulk Generator */}
-      <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
+      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
         <h2 className="text-sm font-semibold">Bulk Generate</h2>
 
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="bulk-count" className="text-sm font-medium">Number of UUIDs</Label>
             <Badge variant="secondary" className="font-mono text-xs tabular-nums">
@@ -353,16 +349,16 @@ export default function UUIDGeneratorTool() {
         </div>
 
         {bulkList.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <span className="text-xs font-medium text-muted-foreground">Generated UUIDs</span>
               <span className="text-xs text-muted-foreground">{bulkList.length} items</span>
             </div>
-            <ul className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+            <ul className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
               {bulkList.map((id, i) => (
                 <li
                   key={i}
-                  className="flex items-center gap-2 rounded-lg bg-muted/30 border border-border/50 px-3 py-2 hover:bg-muted/50 transition-colors"
+                  className="flex items-center gap-2 rounded-lg bg-muted/30 border border-border/50 px-2.5 py-1.5 hover:bg-muted/50 transition-colors"
                 >
                   <span className="flex-1 select-all font-mono text-[12px] text-muted-foreground break-all">
                     {id}
@@ -386,9 +382,9 @@ export default function UUIDGeneratorTool() {
       </div>
 
       {/* About Section */}
-      <div className="rounded-xl border border-border/60 bg-card p-5 space-y-4">
+      <div className="rounded-xl border border-border/60 bg-card p-3 space-y-3">
         <h2 className="text-sm font-semibold">About {config.badge}</h2>
-        <p className="text-[13px] leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {config.description}
         </p>
 
@@ -396,7 +392,7 @@ export default function UUIDGeneratorTool() {
           {config.fields.map((f) => (
             <div
               key={f.label}
-              className="rounded-lg bg-muted/30 border border-border/50 px-3 py-2.5 space-y-1"
+              className="rounded-lg bg-muted/30 border border-border/50 px-2.5 py-2 space-y-1"
             >
               <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                 {f.label}
@@ -408,7 +404,7 @@ export default function UUIDGeneratorTool() {
           ))}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2 pt-2 border-t border-border/50">
+        <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-border/50">
           <Badge variant="secondary" className="text-[11px] font-normal">
             RFC 4122
           </Badge>

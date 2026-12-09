@@ -181,15 +181,15 @@ export function RegexTesterTool() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="Regex Tester"
         description="Test and debug your regular expressions with real-time highlighting."
         icon={TextSearch}
       />
 
-      <div className="grid gap-6 md:grid-cols-12">
-        <div className="md:col-span-8 space-y-4">
+      <div className="grid gap-4 md:grid-cols-12">
+        <div className="md:col-span-8 space-y-3">
           <div className="space-y-2">
             <Label>Regular Expression</Label>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -268,7 +268,7 @@ export function RegexTesterTool() {
                 onChange={(e) => setTestString(e.target.value)}
                 onScroll={handleScroll}
                 placeholder="Enter string to test your regex against..."
-                className="min-h-[200px] font-mono resize-y z-10 relative bg-transparent text-transparent caret-foreground text-base md:text-sm"
+                className="min-h-[150px] lg:min-h-[200px] font-mono resize-y z-10 relative bg-transparent text-transparent caret-foreground text-base md:text-sm"
                 spellCheck={false}
               />
             </div>
@@ -278,8 +278,8 @@ export function RegexTesterTool() {
           </div>
         </div>
 
-        <div className="md:col-span-4 space-y-4">
-          <div className="rounded-xl border border-border/50 bg-muted/30 p-4">
+        <div className="md:col-span-4 space-y-3">
+          <div className="rounded-2xl border border-border/50 bg-muted/20 p-3 sm:p-4">
             <h3 className="font-semibold mb-3 flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-[#c5030c]" />
               Examples
@@ -299,12 +299,12 @@ export function RegexTesterTool() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/50 bg-muted/30 p-4">
+          <div className="rounded-2xl border border-border/50 bg-muted/20 p-3 sm:p-4">
             <h3 className="font-semibold mb-3 flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-[#c5030c]" />
               Cheatsheet
             </h3>
-            <div className="space-y-4 text-sm">
+            <div className="space-y-3 text-xs leading-relaxed">
               <div>
                 <h4 className="font-medium text-foreground/80 mb-1">Character Classes</h4>
                 <ul className="space-y-1.5 text-muted-foreground">

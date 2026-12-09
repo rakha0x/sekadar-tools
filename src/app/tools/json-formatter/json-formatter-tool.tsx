@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import {
   Copy,
   Check,
@@ -82,9 +82,10 @@ export function JSONFormatterTool() {
 
         setOutput(result);
         setCharCount((prev) => ({ ...prev, output: result.length }));
-      } catch (e: any) {
+      } catch (e) {
+        const message = e instanceof Error ? e.message : "";
         setIsValid(false);
-        setError(e.message || "Invalid JSON syntax.");
+        setError(message || "Invalid JSON syntax.");
         setOutput("");
         setCharCount((prev) => ({ ...prev, output: 0 }));
       }
@@ -92,12 +93,6 @@ export function JSONFormatterTool() {
     [indent]
   );
 
-  // Trigger auto-format on input or indent change
-  useEffect(() => {
-    if (autoFormat && input.trim()) {
-      handleTransform(input, "beautify", indent);
-    }
-  }, [input, indent, autoFormat, handleTransform]);
 
   const handleInputChange = (value: string) => {
     setInput(value);
@@ -107,6 +102,10 @@ export function JSONFormatterTool() {
       setError("");
       setIsValid(null);
       setCharCount((prev) => ({ ...prev, output: 0 }));
+      return;
+    }
+    if (autoFormat) {
+      handleTransform(value, "beautify", indent);
     }
   };
 
@@ -229,7 +228,7 @@ export function JSONFormatterTool() {
   const monacoTheme = resolvedTheme === "dark" ? "vs-dark" : "light";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ToolDetailHeader
         title="JSON Formatter"
         description="Format, beautify, minify, validate, and escape JSON data"
@@ -237,8 +236,8 @@ export function JSONFormatterTool() {
       />
 
       {/* Control bar */}
-      <div className="flex flex-col gap-4 rounded-xl border border-border/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-col gap-2 rounded-2xl border border-border/50 bg-card/80 backdrop-blur px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Indentation Selector */}
           <div className="flex items-center gap-2">
             <Label htmlFor="indent-select" className="text-xs text-muted-foreground whitespace-nowrap">
@@ -248,7 +247,12 @@ export function JSONFormatterTool() {
               {(["2", "4", "tab"] as IndentType[]).map((type) => (
                 <button
                   key={type}
-                  onClick={() => setIndent(type)}
+                  onClick={() => {
+                    setIndent(type);
+                    if (autoFormat && input.trim()) {
+                      handleTransform(input, "beautify", type);
+                    }
+                  }}
                   className={`rounded-md px-2.5 py-1 text-xs font-medium transition-all ${indent === type
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
@@ -265,7 +269,13 @@ export function JSONFormatterTool() {
             <input
               type="checkbox"
               checked={autoFormat}
-              onChange={(e) => setAutoFormat(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setAutoFormat(checked);
+                if (checked && input.trim()) {
+                  handleTransform(input, "beautify", indent);
+                }
+              }}
               className="sr-only peer"
             />
             <div className="relative w-7 h-4 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all dark:bg-zinc-800 peer-checked:bg-[#c5030c]"></div>
@@ -305,7 +315,7 @@ export function JSONFormatterTool() {
       </div>
 
       {/* Editor Area */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 xl:gap-4 lg:grid-cols-2 items-start">
         {/* Input panel */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -314,7 +324,7 @@ export function JSONFormatterTool() {
               {charCount.input.toLocaleString()} chars
             </span>
           </div>
-          <div className="h-[360px] overflow-hidden rounded-lg border border-border bg-background">
+          <div className="h-[clamp(300px,44vh,500px)] overflow-hidden rounded-lg border border-border bg-background">
             <Editor
               height="100%"
               language="json"
@@ -378,7 +388,7 @@ export function JSONFormatterTool() {
 
         {/* Output panel */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Label className="text-sm font-medium">Output</Label>
               {isValid === true && (
@@ -394,12 +404,40 @@ export function JSONFormatterTool() {
                 </Badge>
               )}
             </div>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {charCount.output.toLocaleString()} chars
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {charCount.output.toLocaleString()} chars
+              </span>
+              {output && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={handleCopy}
+                    title={copied ? "Copied!" : "Copy output"}
+                    className="hover:bg-muted"
+                  >
+                    {copied ? (
+                      <Check className="size-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="size-3" />
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={handleDownload}
+                    title="Download JSON file"
+                    className="hover:bg-muted"
+                  >
+                    <Download className="size-3" />
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="relative h-[360px] overflow-hidden rounded-lg border border-border bg-background">
+          <div className="h-[clamp(300px,44vh,500px)] overflow-hidden rounded-lg border border-border bg-background">
             <Editor
               height="100%"
               language="json"
@@ -417,39 +455,11 @@ export function JSONFormatterTool() {
                 </div>
               }
             />
-
-            {/* Float actions on output container */}
-            {output && (
-              <div className="absolute right-6 top-3 z-10 flex items-center gap-1.5 bg-background/80 backdrop-blur p-1 rounded-lg border shadow-sm">
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={handleCopy}
-                  title={copied ? "Copied!" : "Copy output"}
-                  className="hover:bg-muted"
-                >
-                  {copied ? (
-                    <Check className="size-3 text-emerald-500" />
-                  ) : (
-                    <Copy className="size-3" />
-                  )}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={handleDownload}
-                  title="Download JSON file"
-                  className="hover:bg-muted"
-                >
-                  <Download className="size-3" />
-                </Button>
-              </div>
-            )}
           </div>
 
           {/* Validation/Error details display below */}
           {error && (
-            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3.5 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200">
               <AlertCircle className="size-4.5 text-destructive shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <h4 className="text-xs font-semibold text-destructive uppercase tracking-wider">JSON Parse Error</h4>
@@ -461,9 +471,9 @@ export function JSONFormatterTool() {
       </div>
 
       {/* Info Section */}
-      <div className="rounded-xl border border-border/60 bg-card p-5">
+      <div className="rounded-2xl border border-border/50 bg-muted/20 p-3 sm:p-4">
         <h2 className="mb-3 text-sm font-semibold">About JSON Formatting</h2>
-        <div className="grid gap-4 text-[13px] leading-relaxed text-muted-foreground sm:grid-cols-2">
+        <div className="grid gap-4 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
           <div className="space-y-2">
             <p>
               <strong className="text-foreground">Why Format JSON?</strong>{" "}
@@ -475,7 +485,7 @@ export function JSONFormatterTool() {
           </div>
           <div className="space-y-2">
             <p>
-              <strong className="text-foreground">Escaped JSON:</strong> Useful when you need to embed a JSON string inside code (like a C# or Java string, or a shell script). It replaces double quotes with `\"` and compresses the content into a valid escaped string.
+              <strong className="text-foreground">Escaped JSON:</strong> Useful when you need to embed a JSON string inside code (like a C# or Java string, or a shell script). It replaces double quotes with `\&quot;` and compresses the content into a valid escaped string.
             </p>
             <p>
               <strong className="text-foreground">Security &amp; Privacy:</strong> All formatting, minification, and conversions happen entirely on your computer inside your browser. No data is sent to our servers.
