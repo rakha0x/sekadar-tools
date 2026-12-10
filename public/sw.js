@@ -1,4 +1,4 @@
-const CACHE_NAME = "sekadartools-v2";
+const CACHE_NAME = "sekadartools-v3";
 
 // Core assets to pre-cache on install
 const PRECACHE_ASSETS = [
@@ -7,7 +7,7 @@ const PRECACHE_ASSETS = [
   "/tools/color-picker",
   "/tools/epoch-converter",
   "/tools/json-formatter",
-  "/tools/markdown-previewer",
+  "/tools/markdown",
   "/tools/password-generator",
   "/tools/regex-tester",
 ];

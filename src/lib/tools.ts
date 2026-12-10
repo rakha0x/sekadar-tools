@@ -42,14 +42,14 @@ export const tools: ToolDefinition[] = [
     isNew: false,
   },
   {
-    title: "Markdown Previewer",
+    title: "Markdown",
     description:
-      "Write Markdown and preview the rendered output in real-time. Copy and download instantly.",
-    href: "/tools/markdown-previewer",
+      "Write Markdown with live preview, diagrams, math, export, and sharing. Local-first workspace in your browser.",
+    href: "/tools/markdown",
     icon: FileText,
     category: "Text & Data",
-    tags: ["Markdown", "Preview", "Docs"],
-    isNew: false,
+    tags: ["Markdown", "Editor", "Preview", "Docs"],
+    isNew: true,
   },
   {
     title: "Password Generator",

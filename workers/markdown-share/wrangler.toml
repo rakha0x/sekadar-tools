@@ -1,0 +1,20 @@
+name = "markdown-share"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Share snapshot + media storage.
+[[kv_namespaces]]
+binding = "SHARE_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Live Share rooms (WebSocket relay only; never stores document content).
+[[durable_objects.bindings]]
+name = "LIVE_ROOMS"
+class_name = "LiveRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveRoom"]
+
+[vars]
+ALLOWED_ORIGINS = "https://REPLACE_WITH_APP_ORIGIN"

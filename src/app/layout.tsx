@@ -65,8 +65,8 @@ export default function RootLayout({
                 Privacy-first · Runs offline · MIT
               </p>
               <p className="mt-1 text-center text-xs text-muted-foreground">
-                Built with ❤️ — All tools run entirely in your browser. No data
-                is sent to any server.
+                Tools run in your browser. Optional network features (such as
+                Markdown sharing) are opt-in.
               </p>
             </div>
           </footer>
