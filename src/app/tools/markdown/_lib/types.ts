@@ -91,10 +91,10 @@ export const DEFAULT_UI_STATE: UiState = {
   direction: "ltr",
   scrollSync: true,
   sidebarOpen: true,
-  sidebarWidth: 288,
+  sidebarWidth: 252,
   sidebarFilter: "all",
   outlineOpen: false,
-  outlineWidth: 340,
+  outlineWidth: 272,
   findDocked: false,
   splitRatio: 0.5,
 };

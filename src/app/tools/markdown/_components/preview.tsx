@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import type { Ref } from "react";
 import type { HeadingInfo, TocOptions } from "../_lib/render/render";
 import type { VisualSettings } from "../_lib/types";
 import { DEFAULT_VISUAL_SETTINGS } from "../_lib/types";
@@ -16,7 +15,7 @@ export interface PreviewProps {
   direction: "ltr" | "rtl";
   onReady?: (root: HTMLElement) => void;
   onScrollRatio?: (r: number) => void;
-  scrollRef?: Ref<HTMLDivElement>;
+  scrollRef?: (node: HTMLDivElement | null) => void;
   contextItems?: { label: string; onClick: () => void }[];
 }
 
@@ -103,11 +102,7 @@ export function Preview({
   const setScroller = useCallback(
     (node: HTMLDivElement | null) => {
       scrollerRef.current = node;
-      if (typeof scrollRef === "function") {
-        scrollRef(node);
-      } else if (scrollRef && typeof scrollRef === "object") {
-        (scrollRef as { current: HTMLDivElement | null }).current = node;
-      }
+      scrollRef?.(node);
     },
     [scrollRef]
   );
@@ -117,8 +112,11 @@ export function Preview({
   }, []);
 
   return (
-    <div ref={setScroller} className="md-preview-scroll overflow-auto">
-      <article ref={setArticle} className="md-preview" dir={direction} />
+    <div
+      ref={setScroller}
+      className="md-preview-scroll h-full min-h-0 flex-1 overflow-auto bg-background px-6 py-7 sm:px-10 sm:py-9"
+    >
+      <article ref={setArticle} className="md-preview mx-auto max-w-[74ch]" dir={direction} />
     </div>
   );
 }

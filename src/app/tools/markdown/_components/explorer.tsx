@@ -10,6 +10,7 @@ import {
   Lock,
   Search,
   Star,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,9 +85,14 @@ export function Explorer({
   const state = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot);
 
   return (
-    <div className="flex h-full flex-col" data-testid="explorer">
-      <ExplorerSearch value={search} onChange={onSearchChange} />
-      <ExplorerFilters filter={filter} onChange={onFilterChange} />
+    <div
+      className="flex h-full flex-col bg-muted/20 dark:bg-card/30 select-none"
+      data-testid="explorer"
+    >
+      <div className="space-y-2 border-b border-border/60 p-2.5">
+        <ExplorerSearch value={search} onChange={onSearchChange} />
+        <ExplorerFilters filter={filter} onChange={onFilterChange} />
+      </div>
       <div className="min-h-0 flex-1 overflow-auto py-1">
         <ExplorerRoot
           title="Workspace"
@@ -153,15 +159,25 @@ function ExplorerSearch({
   onChange(s: string): void;
 }) {
   return (
-    <div className="relative px-2 pt-2">
-      <Search className="absolute top-1/2 left-4 size-3.5 -translate-y-1/2 text-muted-foreground" />
+    <div className="relative">
+      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search…"
         aria-label="Search documents"
-        className="h-7 pl-7 text-xs"
+        className="h-8 bg-background/80 pl-7.5 pr-7 text-xs"
       />
+      {value ? (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Clear search"
+          className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+        >
+          <X className="size-3.5" />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -179,20 +195,31 @@ function ExplorerFilters({
     { value: "favs", label: "Favs" },
   ] as const;
   return (
-    <div className="flex gap-1 px-2 py-1.5" role="tablist" aria-label="Explorer filter">
-      {tabs.map((t) => (
-        <Button
-          key={t.value}
-          type="button"
-          role="tab"
-          aria-selected={filter === t.value}
-          variant={filter === t.value ? "secondary" : "ghost"}
-          size="xs"
-          onClick={() => onChange(t.value)}
-        >
-          {t.label}
-        </Button>
-      ))}
+    <div
+      className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted/70 p-0.5"
+      role="tablist"
+      aria-label="Explorer filter"
+    >
+      {tabs.map((t) => {
+        const active = filter === t.value;
+        return (
+          <button
+            key={t.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(t.value)}
+            className={cn(
+              "rounded-md py-1 text-[11.5px] transition-colors",
+              active
+                ? "bg-background font-medium text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {t.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -244,8 +271,14 @@ function ExplorerRoot(props: {
   const rootDocs = visibleDocs.filter((d) => d.folderId === null);
 
   return (
-    <section aria-label={title} className="px-1 py-1">
-      <div className="flex items-center gap-1 px-1">
+    <section
+      aria-label={title}
+      className={cn(
+        "group/section px-1.5 py-1.5",
+        root === "secret" && "mt-1 border-t border-border/50 pt-2"
+      )}
+    >
+      <div className="flex items-center gap-1 px-2 py-1">
         <Button
           type="button"
           variant="ghost"
@@ -256,31 +289,40 @@ function ExplorerRoot(props: {
         >
           {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
         </Button>
-        {secretLocked ? <Lock className="size-3.5 text-muted-foreground" /> : null}
-        <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`New file in ${title}`}
-          onClick={() => props.onNewDoc(null, root)}
-        >
-          <FilePlus2 className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`New folder in ${title}`}
-          onClick={() => props.onNewFolder(null, root)}
-        >
-          <FolderPlus className="size-3.5" />
-        </Button>
+        {secretLocked ? <Lock className="size-3 text-muted-foreground" /> : null}
+        <span className="min-w-0 flex-1 truncate text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {title}
+        </span>
+        {!secretLocked ? (
+          <span className="rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+            {docs.length}
+          </span>
+        ) : null}
+        <div className="flex items-center gap-0.5 opacity-70 transition-opacity group-hover/section:opacity-100">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`New file in ${title}`}
+            onClick={() => props.onNewDoc(null, root)}
+          >
+            <FilePlus2 className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`New folder in ${title}`}
+            onClick={() => props.onNewFolder(null, root)}
+          >
+            <FolderPlus className="size-3.5" />
+          </Button>
+        </div>
       </div>
       {collapsed ? null : secretLocked ? (
-        <div className="flex flex-col gap-1 px-3 py-2">
+        <div className="mx-2 mt-1.5 space-y-2 rounded-lg border border-border/60 bg-background/60 p-2.5">
           <p className="text-xs text-muted-foreground">Locked</p>
-          <div className="flex gap-1">
+          <div className="flex gap-1.5">
             <Button type="button" size="xs" variant="outline" onClick={() => props.onUnlockSecret?.()}>
               Unlock
             </Button>
@@ -350,10 +392,10 @@ function FolderNode({
               onClick={select}
               onDoubleClick={() => props.onRenameFolder(folder.id)}
               className={cn(
-                "flex cursor-pointer items-center gap-1 rounded px-1 py-1 text-xs hover:bg-muted",
+                "flex cursor-pointer items-center gap-1 rounded-md py-1.5 pr-2 text-[12.5px] transition-colors hover:bg-muted/70",
                 selected && "bg-muted"
               )}
-              style={{ paddingLeft: 4 + depth * 12 }}
+              style={{ paddingLeft: 8 + depth * 14 }}
             >
               <button
                 type="button"
@@ -460,10 +502,12 @@ function DocNode({
               onDoubleClick={() => onRenameDoc(doc.id)}
               title={doc.title}
               className={cn(
-                "flex cursor-pointer items-center gap-1.5 rounded px-1 py-1 text-xs hover:bg-muted",
-                active && "bg-muted font-medium"
+                "flex cursor-pointer items-center gap-1.5 rounded-md py-1.5 pr-2 text-[12.5px] transition-colors hover:bg-muted/70",
+                active &&
+                  "relative bg-accent/90 font-medium text-foreground before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-[#c5030c]",
+                !active && multi && "bg-primary/10 text-foreground"
               )}
-              style={{ paddingLeft: 4 + depth * 12 }}
+              style={{ paddingLeft: 8 + depth * 14 }}
             >
               {doc.favorite ? (
                 <Star className="size-3.5 fill-current text-amber-500" />

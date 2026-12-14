@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ToolCard } from "@/components/tool-card";
 import { Input } from "@/components/ui/input";
 import { Search, Download, ShieldCheck, Zap, GitFork } from "lucide-react";
@@ -13,14 +13,41 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 function detectOs(): string {
-  if (typeof navigator === "undefined") return "Your Device";
   const ua = navigator.userAgent;
+  // Android/iOS UAs also contain "Linux"/"Mac", so check them first.
+  if (ua.includes("Android")) return "Android";
+  if (ua.includes("iPhone") || ua.includes("iPad")) return "iOS";
   if (ua.includes("Win")) return "Windows";
   if (ua.includes("Mac")) return "macOS";
   if (ua.includes("Linux")) return "Linux";
-  if (ua.includes("Android")) return "Android";
-  if (ua.includes("iPhone") || ua.includes("iPad")) return "iOS";
   return "Your Device";
+}
+
+// OS never changes, so there is nothing to subscribe to.
+function subscribeNoop() {
+  return () => {};
+}
+
+function getServerOs() {
+  return "Your Device";
+}
+
+function subscribeStandalone(onStoreChange: () => void) {
+  const media = window.matchMedia("(display-mode: standalone)");
+  media.addEventListener("change", onStoreChange);
+  window.addEventListener("appinstalled", onStoreChange);
+  return () => {
+    media.removeEventListener("change", onStoreChange);
+    window.removeEventListener("appinstalled", onStoreChange);
+  };
+}
+
+function getStandaloneSnapshot() {
+  return window.matchMedia("(display-mode: standalone)").matches;
+}
+
+function getServerStandaloneSnapshot() {
+  return false;
 }
 
 export default function Home() {
@@ -28,13 +55,16 @@ export default function Home() {
   const [keyword, setKeyword] = useState("");
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(
-    () =>
-      typeof window === "undefined"
-        ? false
-        : window.matchMedia("(display-mode: standalone)").matches
+  // Server snapshots keep the first client render identical to the
+  // server HTML; the client snapshots take over right after hydration.
+  const os = useSyncExternalStore(subscribeNoop, detectOs, getServerOs);
+  const standalone = useSyncExternalStore(
+    subscribeStandalone,
+    getStandaloneSnapshot,
+    getServerStandaloneSnapshot
   );
-  const [os] = useState(detectOs);
+  const [acceptedInstall, setAcceptedInstall] = useState(false);
+  const isInstalled = standalone || acceptedInstall;
 
   useEffect(() => {
     // Listen for install prompt
@@ -57,7 +87,7 @@ export default function Home() {
       await deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
       if (outcome === "accepted") {
-        setIsInstalled(true);
+        setAcceptedInstall(true);
       }
       setDeferredPrompt(null);
     }

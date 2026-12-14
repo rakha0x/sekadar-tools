@@ -16,14 +16,16 @@ import {
   Download,
   Eye,
   FileText,
-  Link2,
+  ListTree,
+  Maximize2,
   MessageSquare,
+  MessageSquarePlus,
+  Minimize2,
+  PanelLeft,
   Pencil,
   Plus,
   Settings,
   Share2,
-  Sparkles,
-  Users,
 } from "lucide-react";
 import { ToolDetailHeader } from "@/components/tool-detail-header";
 import { Button } from "@/components/ui/button";
@@ -91,7 +93,7 @@ import { PreviewStylingDialog } from "./dialogs/preview-styling";
 import { AboutDialog } from "./dialogs/about";
 import { ConfirmDialog, MoveDialog, NewItemDialog, RenameDialog } from "./dialogs/manage";
 import { SecretUnlockDialog } from "./dialogs/secret";
-import { CommentsPanel, createThreadId } from "./comments-panel";
+import { CommentsPanel } from "./comments-panel";
 import dynamic from "next/dynamic";
 
 const LiveShareDialogLazy = dynamic(
@@ -191,8 +193,8 @@ export function Workspace() {
   const [temps, setTemps] = useState<Record<string, TempTab>>({});
   const [viewModes, setViewModes] = useState<Record<string, ViewMode>>({});
   const [htmlByDoc, setHtmlByDoc] = useState<Record<string, { html: string; headings: HeadingInfo[]; hasMath: boolean }>>({});
-  const [findOpen, setFindOpen] = useState(false);
-  const [findDocked, setFindDocked] = useState(false);
+  const [findDocked, setFindDocked] = useState(true);
+  const [cursorLine, setCursorLine] = useState(1);
   const [exportHtmlOpen, setExportHtmlOpen] = useState(false);
   const [exportImageOpen, setExportImageOpen] = useState(false);
   const [exportPdfOpen, setExportPdfOpen] = useState(false);
@@ -220,7 +222,7 @@ export function Workspace() {
     }
   });
   const [commentAnchor, setCommentAnchor] = useState<{ selection: AnchoredSelection | null; nonce: number } | null>(null);
-  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [activeCommentId] = useState<string | null>(null);
   const [rightDock, setRightDock] = useState<"outline" | "comments" | null>(null);
   const [search, setSearch] = useState("");
   const [explorerSel, setExplorerSel] = useState<ExplorerSelection>({ docIds: [], folderId: null, root: "workspace" });
@@ -238,6 +240,10 @@ export function Workspace() {
   }, []);
   const previewRootRef = useRef<HTMLElement | null>(null);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
+  const setPreviewScrollRef = useCallback((el: HTMLDivElement | null) => {
+    previewScrollRef.current = el;
+  }, []);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const syncingRef = useRef(false);
   const liveTextRef = useRef(false);
 
@@ -338,7 +344,7 @@ export function Workspace() {
   const activeTemp: TempTab | null = activeId ? (temps[activeId] ?? null) : null;
   const activeText = activeId ? (activeTemp?.text ?? texts[activeId] ?? "") : "";
   const activeReadOnly = Boolean(activeTemp) && activeTemp?.mode === "view";
-  const activeThreads: ReviewThread[] = activeDoc?.threads ?? [];
+  const activeThreads: ReviewThread[] = useMemo(() => activeDoc?.threads ?? [], [activeDoc?.threads]);
 
   // Load text for open tabs.
   useEffect(() => {
@@ -621,7 +627,30 @@ export function Workspace() {
   });
 
   const viewMode: ViewMode = (activeId ? viewModes[activeId] : undefined) ?? activeDoc?.viewMode ?? "split";
-  const wide = typeof window !== "undefined" ? window.innerWidth >= 1024 : true;
+  const [wide, setWide] = useState(() =>
+    typeof window === "undefined" ? true : window.matchMedia("(min-width: 1024px)").matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const setViewMode = useCallback(
+    (next: ViewMode) => {
+      if (!activeId) return;
+      setViewModes((prev) => ({ ...prev, [activeId]: next }));
+      if (activeDoc) workspace.updateMeta(activeId, { viewMode: next });
+    },
+    [activeId, activeDoc]
+  );
+
+  const openThreadsCount = useMemo(
+    () => activeThreads.filter((t) => !t.resolved).length,
+    [activeThreads]
+  );
 
   const destinations = useMemo(() => {
     const list: { id: string | null; root: Root; label: string }[] = [
@@ -669,54 +698,132 @@ export function Workspace() {
 
   if (!ready) {
     return (
-      <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading Markdown editor">
-        <div className="h-14 animate-pulse rounded-xl bg-muted" />
-        <div className="h-[480px] animate-pulse rounded-xl bg-muted" />
+      <div
+        className="flex flex-col gap-3"
+        aria-busy="true"
+        aria-label="Loading Markdown editor"
+      >
+        <div className="h-[58px] animate-pulse rounded-xl border border-border/70 bg-card" />
+        <div className="flex h-[calc(100dvh-10.25rem)] min-h-[540px] overflow-hidden rounded-xl border border-border/70 bg-background shadow-sm">
+          <div className="hidden w-[252px] shrink-0 flex-col gap-3 border-r border-border/60 bg-muted/20 p-3 lg:flex">
+            <div className="h-7 animate-pulse rounded-md bg-muted" />
+            <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+            <div className="h-4 w-4/5 animate-pulse rounded bg-muted" />
+            <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="h-10 shrink-0 animate-pulse border-b border-border/60 bg-muted/25" />
+            <div className="h-10 shrink-0 animate-pulse border-b border-border/60 bg-card/60" />
+            <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border/60 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+              <div className="flex flex-col gap-2.5 p-4">
+                <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+                <div className="h-3.5 w-5/6 animate-pulse rounded bg-muted/80" />
+                <div className="h-3.5 w-3/4 animate-pulse rounded bg-muted/80" />
+                <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted/80" />
+              </div>
+              <div className="hidden flex-col gap-3 p-6 lg:flex">
+                <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
+                <div className="h-3.5 w-full animate-pulse rounded bg-muted/80" />
+                <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted/80" />
+              </div>
+            </div>
+            <div className="h-8 shrink-0 animate-pulse border-t border-border/60 bg-muted/25" />
+          </div>
+        </div>
       </div>
     );
   }
 
+  const clampedSidebarWidth = Math.max(200, Math.min(380, ui.sidebarWidth));
+  const clampedSplitRatio = Math.max(0.25, Math.min(0.75, ui.splitRatio));
+
   return (
     <ToastProvider>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <ToolDetailHeader
           title="Markdown"
           description="Local-first Markdown editor with live preview, diagrams, math, export, and sharing."
           icon={FileText}
           actions={
             <>
-              <HeaderIconButton label="Edit" shortcut="⌘E" onClick={toggleEditPreview}>
-                <Pencil className="size-4" />
+              <HeaderIconButton
+                label={ui.sidebarOpen ? "Hide Explorer" : "Show Explorer"}
+                shortcut="⌘\"
+                active={ui.sidebarOpen}
+                onClick={() => setUi((p) => ({ ...p, sidebarOpen: !p.sidebarOpen }))}
+              >
+                <PanelLeft className="size-4" />
               </HeaderIconButton>
-              <HeaderIconButton label="Split" onClick={() => activeId && setViewModes((p) => ({ ...p, [activeId]: "split" }))}>
-                <Columns2 className="size-4" />
-              </HeaderIconButton>
-              <HeaderIconButton label="Preview" onClick={() => activeId && setViewModes((p) => ({ ...p, [activeId]: "preview" }))}>
-                <Eye className="size-4" />
-              </HeaderIconButton>
-              <Separator orientation="vertical" className="h-5" />
-              <HeaderIconButton label="Sync scroll" shortcut="⇧⌘S" active={ui.scrollSync} onClick={() => setUi((p) => ({ ...p, scrollSync: !p.scrollSync }))}>
-                <ArrowLeftRight className="size-4" />
-              </HeaderIconButton>
+              <div
+                role="group"
+                aria-label="View mode"
+                className="inline-flex items-center rounded-lg border border-border/60 bg-muted/60 p-0.5"
+              >
+                {(
+                  [
+                    { id: "edit", label: "Edit", icon: Pencil },
+                    { id: "split", label: "Split", icon: Columns2 },
+                    { id: "preview", label: "Preview", icon: Eye },
+                  ] as const
+                ).map(({ id, label, icon: SegIcon }) => {
+                  const isActive = viewMode === id;
+                  return (
+                    <TooltipProvider key={id}>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <button
+                              type="button"
+                              aria-pressed={isActive}
+                              disabled={!activeId}
+                              onClick={() => setViewMode(id)}
+                              className={
+                                "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-colors disabled:pointer-events-none disabled:opacity-45 " +
+                                (isActive
+                                  ? "bg-background font-medium text-foreground shadow-2xs"
+                                  : "text-muted-foreground hover:text-foreground")
+                              }
+                            >
+                              <SegIcon className="size-3.5" />
+                              <span className="hidden xl:inline">{label}</span>
+                            </button>
+                          }
+                        />
+                        <TooltipContent>
+                          <span>{label}</span>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  );
+                })}
+              </div>
+              <Separator orientation="vertical" className="mx-0.5 h-5" />
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label="New" title="New">
-                      <Plus className="size-4" />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 text-xs"
+                      aria-label="New"
+                      title="New"
+                    >
+                      <Plus className="size-3.5" />
+                      <span className="hidden sm:inline">New</span>
                     </Button>
                   }
                 />
-                <DropdownMenuContent>
+                <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => void createDoc()}>New document</DropdownMenuItem>
                   <DropdownMenuItem onClick={openFilePicker}>From files</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setGithubOpen(true)}>From GitHub</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => void createDoc({ text: welcomeMarkdown, title: "Welcome" })}>Welcome template</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void createDoc({ text: welcomeMarkdown, title: "Welcome" })}>
+                    Welcome template
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <HeaderIconButton label="Copy Markdown" shortcut="⇧⌘C" onClick={copyMarkdown}>
-                <Link2 className="size-4" />
-              </HeaderIconButton>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -725,7 +832,7 @@ export function Workspace() {
                     </Button>
                   }
                 />
-                <DropdownMenuContent>
+                <DropdownMenuContent align="end">
                   <DropdownMenuItem
                     onClick={() => {
                       if (activeId) exportMarkdown(activeDoc?.title ?? activeTemp?.title ?? "document", activeText);
@@ -738,18 +845,59 @@ export function Workspace() {
                   <DropdownMenuItem onClick={() => setExportImageOpen(true)}>Image</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <HeaderIconButton label="Share snapshot" onClick={() => setShareOpen(true)}>
-                <Share2 className="size-4" />
-              </HeaderIconButton>
-              <HeaderIconButton label="Live Share" onClick={() => setLiveOpen(true)}>
-                <Users className="size-4" />
-              </HeaderIconButton>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label="Share" title="Share">
+                      <Share2 className="size-4" />
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={copyMarkdown}>Copy Markdown (⇧⌘C)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setShareOpen(true)}>Share snapshot link</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setLiveOpen(true)}>Live Share session</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {liveSession ? <PresenceBarLazy awareness={liveSession.awareness} /> : null}
-              <HeaderIconButton label="Comments" onClick={startComment}>
+              <Separator orientation="vertical" className="mx-0.5 h-5" />
+              <HeaderIconButton
+                label="Outline"
+                active={rightDock === "outline"}
+                disabled={!activeId}
+                onClick={() => setRightDock((d) => (d === "outline" ? null : "outline"))}
+              >
+                <ListTree className="size-4" />
+              </HeaderIconButton>
+              <HeaderIconButton
+                label="Comments"
+                active={rightDock === "comments"}
+                disabled={!activeId}
+                badge={openThreadsCount > 0 ? openThreadsCount : undefined}
+                onClick={() => {
+                  const root = previewRootRef.current;
+                  const selection = root ? anchorFromSelection(root, activeText) : null;
+                  if (rightDock === "comments") {
+                    if (selection) {
+                      startComment();
+                    } else {
+                      setRightDock(null);
+                    }
+                  } else if (selection) {
+                    startComment();
+                  } else {
+                    setRightDock("comments");
+                  }
+                }}
+              >
                 <MessageSquare className="size-4" />
               </HeaderIconButton>
-              <HeaderIconButton label="About" onClick={() => setAboutOpen(true)}>
-                <Sparkles className="size-4" />
+              <HeaderIconButton
+                label={expandedView ? "Exit full view" : "Expand view"}
+                active={expandedView}
+                onClick={() => void toggleFullscreen()}
+              >
+                {expandedView ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
               </HeaderIconButton>
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -759,10 +907,21 @@ export function Workspace() {
                     </Button>
                   }
                 />
-                <DropdownMenuContent>
+                <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
                     {theme === "dark" ? "Light mode" : "Dark mode"}
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setUi((p) => ({ ...p, scrollSync: !p.scrollSync }))}>
+                    {ui.scrollSync ? "Disable Sync scroll" : "Enable Sync scroll"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      setUi((p) => ({ ...p, direction: p.direction === "ltr" ? "rtl" : "ltr" }))
+                    }
+                  >
+                    Direction: {ui.direction.toUpperCase()}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setStylingOpen(true)}>Preview Styling</DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => {
@@ -774,6 +933,7 @@ export function Workspace() {
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setStorageOpen(true)}>Storage &amp; Backup</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setTrashOpen(true)}>Trash</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setAboutOpen(true)}>About Markdown Studio</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() =>
@@ -795,14 +955,28 @@ export function Workspace() {
         />
         <div
           className={
-            "flex min-h-[480px] gap-0 overflow-hidden rounded-xl border border-border/60 bg-background " +
-            (expandedView ? "fixed inset-0 z-50" : "h-[calc(100dvh-3.5rem-5.5rem)]")
+            "relative flex min-h-[540px] gap-0 overflow-hidden rounded-xl border border-border/70 bg-background shadow-sm " +
+            (expandedView ? "fixed inset-0 z-50 h-dvh rounded-none border-0" : "h-[calc(100dvh-10.25rem)]")
           }
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
         >
+          {ui.sidebarOpen && !wide ? (
+            <div
+              className="absolute inset-0 z-30 bg-black/25 backdrop-blur-[1px]"
+              aria-hidden="true"
+              onClick={() => setUi((p) => ({ ...p, sidebarOpen: false }))}
+            />
+          ) : null}
           {ui.sidebarOpen ? (
-            <div className="w-64 shrink-0 border-r border-border/60" style={{ width: ui.sidebarWidth }}>
+            <div
+              className={
+                wide
+                  ? "relative shrink-0 border-r border-border/60"
+                  : "absolute inset-y-0 left-0 z-40 w-72 max-w-[85%] border-r border-border bg-background shadow-xl"
+              }
+              style={wide ? { width: clampedSidebarWidth } : undefined}
+            >
               <Explorer
                 selectedDocId={activeId}
                 selection={explorerSel}
@@ -850,6 +1024,46 @@ export function Workspace() {
                 search={search}
                 onSearchChange={setSearch}
               />
+              {wide ? (
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize Explorer"
+                  tabIndex={0}
+                  onPointerDown={(e) => {
+                    const startX = e.clientX;
+                    const startWidth = clampedSidebarWidth;
+                    const target = e.currentTarget;
+                    target.setPointerCapture(e.pointerId);
+                    const onMove = (ev: PointerEvent) => {
+                      const next = Math.max(200, Math.min(380, startWidth + (ev.clientX - startX)));
+                      setUi((p) => ({ ...p, sidebarWidth: next }));
+                    };
+                    const onUp = (ev: PointerEvent) => {
+                      if (target.hasPointerCapture(ev.pointerId)) {
+                        target.releasePointerCapture(ev.pointerId);
+                      }
+                      target.removeEventListener("pointermove", onMove);
+                      target.removeEventListener("pointerup", onUp);
+                    };
+                    target.addEventListener("pointermove", onMove);
+                    target.addEventListener("pointerup", onUp);
+                  }}
+                  onDoubleClick={() => setUi((p) => ({ ...p, sidebarWidth: 252 }))}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      setUi((p) => ({ ...p, sidebarWidth: Math.max(200, p.sidebarWidth - 16) }));
+                    } else if (e.key === "ArrowRight") {
+                      e.preventDefault();
+                      setUi((p) => ({ ...p, sidebarWidth: Math.min(380, p.sidebarWidth + 16) }));
+                    }
+                  }}
+                  className="group absolute inset-y-0 -right-1 z-20 flex w-2 cursor-col-resize select-none items-center justify-center focus:outline-none"
+                >
+                  <div className="h-full w-px bg-transparent transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary/60" />
+                </div>
+              ) : null}
             </div>
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col">
@@ -857,6 +1071,7 @@ export function Workspace() {
               tabs={tabs}
               activeId={activeId}
               onActivate={setActiveId}
+              onNewDoc={() => void createDoc()}
               onClose={closeTab}
               onCloseOthers={(id) => {
                 setTabIds((prev) => prev.filter((t) => t === id));
@@ -886,10 +1101,22 @@ export function Workspace() {
               }}
             />
             {activeId ? (
-              <div className="flex min-h-0 flex-1">
+              <div
+                ref={splitContainerRef}
+                className={"flex min-h-0 flex-1 " + (wide ? "flex-row" : "flex-col")}
+              >
                 {viewMode !== "preview" ? (
-                  <div className="flex min-w-0 flex-1 flex-col border-r border-border/60" style={viewMode === "split" && wide ? { flex: ui.splitRatio } : undefined}>
-                    <EditorToolbar readOnly={activeReadOnly} />
+                  <div
+                    className={
+                      "relative flex min-h-0 min-w-0 flex-1 flex-col " +
+                      (viewMode === "split" && !wide ? "border-b border-border/60" : "")
+                    }
+                    style={viewMode === "split" && wide ? { flex: clampedSplitRatio } : undefined}
+                  >
+                    <EditorToolbar
+                      readOnly={activeReadOnly}
+                      onInsertDiagram={() => setDiagramOpen(true)}
+                    />
                     <div className="min-h-0 flex-1">
                       <Editor
                         ref={editorRefCallback}
@@ -910,16 +1137,110 @@ export function Workspace() {
                           }
                         }}
                         onScrollRatio={onEditorScroll}
-                        onCursorLine={() => undefined}
+                        onCursorLine={setCursorLine}
                         onNewFile={() => void createDoc()}
                       />
                     </div>
-                    {findOpen ? <FindPanel view={findView} docked={findDocked} onDockedChange={setFindDocked} /> : null}
+                    <FindPanel view={findView} docked={findDocked} onDockedChange={setFindDocked} />
                   </div>
                 ) : null}
-                {null}
+                {viewMode === "split" && wide ? (
+                  <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="Resize Editor and Preview"
+                    tabIndex={0}
+                    onPointerDown={(e) => {
+                      const container = splitContainerRef.current;
+                      if (!container) return;
+                      const rect = container.getBoundingClientRect();
+                      const target = e.currentTarget;
+                      target.setPointerCapture(e.pointerId);
+                      const onMove = (ev: PointerEvent) => {
+                        if (rect.width <= 0) return;
+                        const next = Math.max(0.25, Math.min(0.75, (ev.clientX - rect.left) / rect.width));
+                        setUi((p) => ({ ...p, splitRatio: next }));
+                      };
+                      const onUp = (ev: PointerEvent) => {
+                        if (target.hasPointerCapture(ev.pointerId)) {
+                          target.releasePointerCapture(ev.pointerId);
+                        }
+                        target.removeEventListener("pointermove", onMove);
+                        target.removeEventListener("pointerup", onUp);
+                      };
+                      target.addEventListener("pointermove", onMove);
+                      target.addEventListener("pointerup", onUp);
+                    }}
+                    onDoubleClick={() => setUi((p) => ({ ...p, splitRatio: 0.5 }))}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowLeft") {
+                        e.preventDefault();
+                        setUi((p) => ({ ...p, splitRatio: Math.max(0.25, p.splitRatio - 0.05) }));
+                      } else if (e.key === "ArrowRight") {
+                        e.preventDefault();
+                        setUi((p) => ({ ...p, splitRatio: Math.min(0.75, p.splitRatio + 0.05) }));
+                      }
+                    }}
+                    className="group z-20 -mx-1 flex w-2 shrink-0 cursor-col-resize select-none items-center justify-center focus:outline-none"
+                  >
+                    <div className="h-full w-px bg-border/60 transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary/60" />
+                  </div>
+                ) : null}
                 {viewMode !== "edit" ? (
-                  <div className="flex min-w-0 flex-1 flex-col" style={viewMode === "split" && wide ? { flex: 1 - ui.splitRatio } : undefined}>
+                  <div
+                    className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+                    style={viewMode === "split" && wide ? { flex: 1 - clampedSplitRatio } : undefined}
+                  >
+                    <div className="@container flex h-10 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border/60 bg-card/50 px-3">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="shrink-0 text-xs font-medium text-muted-foreground">Preview</span>
+                        {activeReadOnly ? (
+                          <span className="shrink-0 rounded-md border border-border/60 bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            Read-only
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setRightDock((d) => (d === "outline" ? null : "outline"))}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          title="Toggle Outline"
+                        >
+                          <ListTree className="size-3" />
+                          <span>{rendered.headings.length}</span>
+                          <span className="hidden @[360px]:inline">
+                            {rendered.headings.length === 1 ? "heading" : "headings"}
+                          </span>
+                        </button>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-pressed={ui.scrollSync}
+                          aria-label="Toggle scroll sync"
+                          onClick={() => setUi((p) => ({ ...p, scrollSync: !p.scrollSync }))}
+                          className={
+                            "inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors " +
+                            (ui.scrollSync
+                              ? "border-border bg-muted text-foreground"
+                              : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground")
+                          }
+                          title="Toggle scroll sync"
+                        >
+                          <ArrowLeftRight className="size-3" />
+                          <span className="hidden @[450px]:inline">Scroll sync</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Comment on selected text"
+                          onClick={startComment}
+                          className="inline-flex h-6 items-center gap-1 rounded-md border border-transparent px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                          title="Comment on selected text"
+                        >
+                          <MessageSquarePlus className="size-3" />
+                          <span className="hidden @[450px]:inline">Comment</span>
+                        </button>
+                      </div>
+                    </div>
                     <style>{previewCssText}</style>
                     <Preview
                       html={rendered.html}
@@ -931,7 +1252,7 @@ export function Workspace() {
                         previewRootRef.current = root;
                       }}
                       onScrollRatio={onPreviewScroll}
-                      scrollRef={previewScrollRef}
+                      scrollRef={setPreviewScrollRef}
                     />
                   </div>
                 ) : null}
@@ -945,13 +1266,33 @@ export function Workspace() {
                 onExplore={() => setUi((p) => ({ ...p, sidebarOpen: true }))}
               />
             )}
-            <StatusBar text={activeText} saving={snapshot.saving || importBusy} privateMode={snapshot.privateMode} />
+            <StatusBar
+              text={activeText}
+              saving={snapshot.saving || importBusy}
+              privateMode={snapshot.privateMode}
+              cursorLine={cursorLine}
+              viewMode={viewMode}
+              readOnly={activeReadOnly}
+              scrollSync={ui.scrollSync}
+              onToggleScrollSync={() => setUi((p) => ({ ...p, scrollSync: !p.scrollSync }))}
+              direction={ui.direction}
+              onToggleDirection={() =>
+                setUi((p) => ({ ...p, direction: p.direction === "ltr" ? "rtl" : "ltr" }))
+              }
+            />
             <div aria-live="polite" className="sr-only">
               {activeReadOnly ? "This document is read-only" : ""}
             </div>
           </div>
           {rightDock === "outline" && activeId ? (
-            <OutlinePanel headings={rendered.headings} markdownText={activeText} onJump={jumpToLine} onClose={() => setRightDock(null)} />
+            <OutlinePanel
+              headings={rendered.headings}
+              markdownText={activeText}
+              onJump={jumpToLine}
+              onClose={() => setRightDock(null)}
+              width={ui.outlineWidth}
+              onWidthChange={(w) => setUi((p) => ({ ...p, outlineWidth: w }))}
+            />
           ) : null}
           {rightDock === "comments" && activeId ? (
             <CommentsPanel
@@ -963,6 +1304,8 @@ export function Workspace() {
               anchorRequest={commentAnchor}
               currentName={liveSession ? liveName || "Author" : "Author"}
               liveMode={Boolean(liveSession)}
+              width={ui.outlineWidth}
+              onWidthChange={(w) => setUi((p) => ({ ...p, outlineWidth: w }))}
             />
           ) : null}
         </div>
@@ -1158,12 +1501,16 @@ function HeaderIconButton({
   shortcut,
   onClick,
   active,
+  disabled,
+  badge,
   children,
 }: {
   label: string;
   shortcut?: string;
   onClick(): void;
   active?: boolean;
+  disabled?: boolean;
+  badge?: number;
   children: React.ReactNode;
 }) {
   return (
@@ -1177,9 +1524,19 @@ function HeaderIconButton({
               size="icon-sm"
               aria-label={label}
               aria-pressed={active}
+              disabled={disabled}
               onClick={onClick}
+              className={
+                "relative " +
+                (active ? "bg-muted text-foreground ring-1 ring-border/70" : "")
+              }
             >
               {children}
+              {badge !== undefined && badge > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#c5030c] px-1 text-[9px] font-semibold leading-none text-white">
+                  {badge > 99 ? "99+" : badge}
+                </span>
+              ) : null}
             </Button>
           }
         />

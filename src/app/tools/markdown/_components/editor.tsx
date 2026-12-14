@@ -39,7 +39,7 @@ import { useTheme } from "@/components/theme-provider";
 import { toast } from "@/components/ui/toast";
 
 import { findHighlightExtension } from "../_lib/editor/find-highlight";
-import { setActiveDocId, setActiveView } from "../_lib/editor/bridge";
+import { setActiveView } from "../_lib/editor/bridge";
 import { defaultSlashCommands, slashMenuExtension } from "../_lib/editor/slash-menu";
 import {
   cmdBlockquote,
@@ -136,24 +136,35 @@ const editorTheme = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
     fontFamily: "var(--font-mono)",
-    lineHeight: "1.65",
+    lineHeight: "1.7",
   },
   ".cm-content": {
     caretColor: "var(--foreground)",
-    paddingBlock: "12px",
+    paddingBlock: "20px 80px",
   },
-  ".cm-line": { paddingInline: "16px" },
+  ".cm-line": { paddingInline: "20px 24px" },
   ".cm-gutters": {
-    backgroundColor: "var(--background)",
+    backgroundColor: "transparent",
     color: "var(--muted-foreground)",
-    border: "none",
+    borderRight: "1px solid color-mix(in oklab, var(--border) 50%, transparent)",
+    paddingLeft: "8px",
+    paddingRight: "6px",
+    fontSize: "0.75rem",
+    fontVariantNumeric: "tabular-nums",
+    userSelect: "none",
+  },
+  ".cm-lineNumbers .cm-gutterElement": {
+    padding: "0 8px 0 4px",
+    opacity: "0.65",
   },
   ".cm-activeLine": {
-    backgroundColor: "color-mix(in oklab, var(--muted) 45%, transparent)",
+    backgroundColor: "color-mix(in oklab, var(--muted) 40%, transparent)",
   },
   ".cm-activeLineGutter": {
     backgroundColor: "color-mix(in oklab, var(--muted) 45%, transparent)",
     color: "var(--foreground)",
+    opacity: "1",
+    fontWeight: "500",
   },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": {
     backgroundColor: "color-mix(in oklab, var(--primary) 26%, transparent)",

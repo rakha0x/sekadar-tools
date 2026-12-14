@@ -30,6 +30,8 @@ export interface CommentsPanelProps {
   anchorRequest: { selection: AnchoredSelection | null; nonce: number } | null;
   currentName: string;
   liveMode: boolean;
+  width?: number;
+  onWidthChange?: (w: number) => void;
 }
 
 export function createThreadId(): string {
@@ -60,6 +62,8 @@ export function CommentsPanel({
   anchorRequest,
   currentName,
   liveMode,
+  width: controlledWidth,
+  onWidthChange,
 }: CommentsPanelProps) {
   const author = liveMode ? currentName : "Author";
   const [filter, setFilter] = useState<Filter>("open");
@@ -68,6 +72,14 @@ export function CommentsPanel({
   const [newBody, setNewBody] = useState("");
   const [reply, setReply] = useState<{ threadId: string; parentId: string | null; body: string } | null>(null);
   const [editing, setEditing] = useState<{ threadId: string; commentId: string; body: string } | null>(null);
+  const [uncontrolledWidth, setUncontrolledWidth] = useState(288);
+  const width = controlledWidth ?? uncontrolledWidth;
+  const setWidth = (next: number) => {
+    const clamped = Math.min(420, Math.max(240, next));
+    if (onWidthChange) onWidthChange(clamped);
+    else setUncontrolledWidth(clamped);
+  };
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
   const lastNonce = useRef(-1);
   useEffect(() => {
@@ -196,15 +208,46 @@ export function CommentsPanel({
     <aside
       aria-label="Comments"
       className={cn(
-        "flex flex-col overflow-hidden border-border/60 bg-card/40",
-        "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:max-h-[72dvh] max-md:rounded-t-2xl max-md:shadow-2xl",
-        "md:border-l md:rounded-none"
+        "relative flex shrink-0 flex-col overflow-hidden border-border/60 bg-muted/20 dark:bg-card/30",
+        "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:max-h-[72dvh] max-md:w-full! max-md:rounded-t-2xl max-md:border-t max-md:shadow-2xl",
+        "md:rounded-none md:border-l"
       )}
+      style={{ width }}
     >
-      <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize comments"
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          dragRef.current = { startX: e.clientX, startWidth: width };
+        }}
+        onPointerMove={(e) => {
+          if (!dragRef.current) return;
+          setWidth(dragRef.current.startWidth + (dragRef.current.startX - e.clientX));
+        }}
+        onPointerUp={() => {
+          dragRef.current = null;
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") setWidth(width + 16);
+          if (event.key === "ArrowRight") setWidth(width - 16);
+        }}
+        onDoubleClick={() => setWidth(288)}
+        className="group absolute inset-y-0 -left-1 z-20 hidden w-2 cursor-col-resize md:block"
+      >
+        <div className="mx-auto h-full w-px bg-transparent transition-colors group-hover:bg-[#c5030c]/50" />
+      </div>
+      <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border/60 px-3">
         <MessageSquare className="size-4 text-muted-foreground" aria-hidden="true" />
-        <h2 className="text-sm font-medium">Comments</h2>
-        <span className="text-xs text-muted-foreground">{threads.length}</span>
+        <h2 className="text-xs font-semibold">Comments</h2>
+        <span className="rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+          {threads.length}
+        </span>
         <div className="ml-auto flex items-center gap-1">
           <Button
             type="button"
@@ -228,24 +271,30 @@ export function CommentsPanel({
         </div>
       </div>
 
-      <div className="flex gap-1 border-b border-border/60 px-3 py-1.5" role="tablist" aria-label="Filter comments">
-        {(["open", "resolved", "all"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={filter === value}
-            onClick={() => setFilter(value)}
-            className={cn(
-              "rounded px-2 py-0.5 text-xs transition-colors",
-              filter === value
-                ? "bg-muted text-foreground"
-                : "text-muted-foreground hover:bg-muted/50"
-            )}
-          >
-            {value === "open" ? "Open" : value === "resolved" ? "Resolved" : "All"}
-          </button>
-        ))}
+      <div className="border-b border-border/60 px-3 py-2">
+        <div
+          className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted/70 p-0.5"
+          role="tablist"
+          aria-label="Filter comments"
+        >
+          {(["open", "resolved", "all"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={filter === value}
+              onClick={() => setFilter(value)}
+              className={cn(
+                "rounded-md py-1 text-[11.5px] transition-colors",
+                filter === value
+                  ? "bg-background font-medium text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {value === "open" ? "Open" : value === "resolved" ? "Resolved" : "All"}
+            </button>
+          ))}
+        </div>
       </div>
 
       {composing ? (
@@ -285,9 +334,14 @@ export function CommentsPanel({
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
         {visible.length === 0 ? (
-          <p className="px-1 py-3 text-xs text-muted-foreground">
-            {threads.length === 0 ? "No comments yet" : `No ${filter} comments`}
-          </p>
+          <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+            <MessageSquare className="size-6 text-muted-foreground/50" aria-hidden="true" />
+            <p className="text-xs text-muted-foreground">
+              {threads.length === 0
+                ? "Select text in Preview and click Comments to start a review thread"
+                : `No ${filter} comments`}
+            </p>
+          </div>
         ) : (
           visible.map((thread) => (
             <ThreadCard
@@ -336,14 +390,14 @@ interface ThreadCardProps {
 }
 
 function ThreadCard(props: ThreadCardProps) {
-  const { thread, author, active } = props;
+  const { thread, active } = props;
   const replyForThis = props.reply?.threadId === thread.id ? props.reply : null;
 
   return (
     <div
       onClick={props.onActivate}
       className={cn(
-        "rounded-lg border p-2 transition-colors",
+        "rounded-xl border bg-background/80 p-3 shadow-2xs transition-colors",
         active ? "border-primary/40 bg-primary/5" : "border-border/60",
         thread.resolved && "opacity-70"
       )}

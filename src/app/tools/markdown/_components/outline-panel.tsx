@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Copy, ListTree, X } from "lucide-react";
 import type { HeadingInfo, TocOptions } from "../_lib/render/render";
 import { buildTocFromHeadings } from "../_lib/render/toc";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -27,6 +28,8 @@ export interface OutlinePanelProps {
   tocOptions?: Partial<TocOptions>;
   onJump: (line: number) => void;
   onClose: () => void;
+  width?: number;
+  onWidthChange?: (w: number) => void;
 }
 
 const DEFAULTS: TocOptions = {
@@ -99,14 +102,17 @@ function OutlineNode({
               onJump(node.line);
             }
           }}
-          className="min-w-0 flex-1 truncate rounded px-1 py-0.5 text-left text-xs hover:bg-muted"
+          className={cn(
+            "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted/80 hover:text-foreground",
+            node.level <= 2 ? "font-medium text-foreground/90" : "text-muted-foreground"
+          )}
           title={node.text}
         >
           {node.text}
         </button>
       </div>
       {hasChildren && !isCollapsed ? (
-        <ul>
+        <ul className="ml-2 border-l border-border/40">
           {node.children.map((child) => (
             <OutlineNode
               key={child.id}
@@ -129,10 +135,19 @@ export function OutlinePanel({
   tocOptions,
   onJump,
   onClose,
+  width: controlledWidth,
+  onWidthChange,
 }: OutlinePanelProps) {
   const [options, setOptions] = useState<TocOptions>({ ...DEFAULTS, ...tocOptions });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [width, setWidth] = useState(340);
+  const [uncontrolledWidth, setUncontrolledWidth] = useState(272);
+  const width = controlledWidth ?? uncontrolledWidth;
+  const setWidth = (next: number) => {
+    const clamped = Math.min(400, Math.max(200, next));
+    if (onWidthChange) onWidthChange(clamped);
+    else setUncontrolledWidth(clamped);
+  };
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
   const tree = useMemo(() => buildTree(headings), [headings]);
 
@@ -159,12 +174,46 @@ export function OutlinePanel({
   return (
     <aside
       aria-label="Document outline"
-      className="flex flex-col border-l border-border/60 bg-card/40"
+      className={cn(
+        "relative flex shrink-0 flex-col border-l border-border/60 bg-muted/20 dark:bg-card/30",
+        "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:max-h-[70dvh] max-md:w-full! max-md:rounded-t-2xl max-md:border-t max-md:border-l-0 max-md:shadow-2xl"
+      )}
       style={{ width }}
     >
-      <div className="flex items-center gap-1 border-b border-border/60 px-2 py-1.5">
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize outline"
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          dragRef.current = { startX: e.clientX, startWidth: width };
+        }}
+        onPointerMove={(e) => {
+          if (!dragRef.current) return;
+          setWidth(dragRef.current.startWidth + (dragRef.current.startX - e.clientX));
+        }}
+        onPointerUp={() => {
+          dragRef.current = null;
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") setWidth(width + 16);
+          if (event.key === "ArrowRight") setWidth(width - 16);
+        }}
+        onDoubleClick={() => setWidth(272)}
+        className="group absolute inset-y-0 -left-1 z-20 hidden w-2 cursor-col-resize md:block"
+      >
+        <div className="mx-auto h-full w-px bg-transparent transition-colors group-hover:bg-[#c5030c]/50" />
+      </div>
+      <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border/60 px-3">
         <ListTree className="size-4 text-muted-foreground" aria-hidden="true" />
-        <span className="text-xs font-medium">Outline</span>
+        <span className="text-xs font-semibold">Outline</span>
+        <span className="rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+          {headings.length}
+        </span>
         <span className="ml-auto" />
         <Popover>
           <PopoverTrigger
@@ -266,21 +315,14 @@ export function OutlinePanel({
           <X className="size-4" />
         </Button>
       </div>
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize outline"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") setWidth((w) => Math.max(200, w - 16));
-          if (event.key === "ArrowRight") setWidth((w) => Math.min(560, w + 16));
-        }}
-        onDoubleClick={() => setWidth(340)}
-        className="h-1 cursor-col-resize"
-      />
-      <div className="min-h-0 flex-1 overflow-auto p-1">
+      <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {tree.length === 0 ? (
-          <p className="px-2 py-4 text-xs text-muted-foreground">No headings</p>
+          <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+            <ListTree className="size-6 text-muted-foreground/50" aria-hidden="true" />
+            <p className="text-xs text-muted-foreground">
+              Add headings (# Title) to see the document outline
+            </p>
+          </div>
         ) : (
           <ul>
             {tree.map((node) => (

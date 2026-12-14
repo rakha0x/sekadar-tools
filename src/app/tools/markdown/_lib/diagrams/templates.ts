@@ -110,19 +110,19 @@ export const DIAGRAM_TEMPLATES: DiagramTemplate[] = [
     id: "vega-bar",
     group: "Vega-Lite",
     title: "Bar chart",
-    code: '{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","data":{"values":[{"a":"A","b":28},{"a":"B","b":55},{"a":"C","b":43}]},"mark":"bar","encoding":{"x":{"field":"a","type":"nominal"},"y":{"field":"b","type":"quantitative"}}}',
+    code: '{"$schema":"https://vega.github.io/schema/vega-lite/v6.json","data":{"values":[{"a":"A","b":28},{"a":"B","b":55},{"a":"C","b":43}]},"mark":"bar","encoding":{"x":{"field":"a","type":"nominal"},"y":{"field":"b","type":"quantitative"}}}',
   },
   {
     id: "vega-line",
     group: "Vega-Lite",
     title: "Line chart",
-    code: '{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","data":{"values":[{"x":1,"y":2},{"x":2,"y":5},{"x":3,"y":3},{"x":4,"y":8}]},"mark":"line","encoding":{"x":{"field":"x","type":"quantitative"},"y":{"field":"y","type":"quantitative"}}}',
+    code: '{"$schema":"https://vega.github.io/schema/vega-lite/v6.json","data":{"values":[{"x":1,"y":2},{"x":2,"y":5},{"x":3,"y":3},{"x":4,"y":8}]},"mark":"line","encoding":{"x":{"field":"x","type":"quantitative"},"y":{"field":"y","type":"quantitative"}}}',
   },
   {
     id: "vega-scatter",
     group: "Vega-Lite",
     title: "Scatter plot",
-    code: '{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","data":{"values":[{"x":1,"y":2},{"x":2,"y":1},{"x":3,"y":4},{"x":4,"y":3},{"x":5,"y":5}]},"mark":"point","encoding":{"x":{"field":"x","type":"quantitative"},"y":{"field":"y","type":"quantitative"}}}',
+    code: '{"$schema":"https://vega.github.io/schema/vega-lite/v6.json","data":{"values":[{"x":1,"y":2},{"x":2,"y":1},{"x":3,"y":4},{"x":4,"y":3},{"x":5,"y":5}]},"mark":"point","encoding":{"x":{"field":"x","type":"quantitative"},"y":{"field":"y","type":"quantitative"}}}',
   },
 
   {

@@ -8,8 +8,10 @@ import {
   Bold,
   Bookmark,
   Calendar,
+  ChevronDown,
   Code,
   Eraser,
+  FileCode2,
   Image as ImageIcon,
   Italic,
   Link,
@@ -17,10 +19,12 @@ import {
   ListOrdered,
   ListTodo,
   Minus,
+  Plus,
   Quote,
   Redo2,
   Repeat,
   Search,
+  Shapes,
   Smile,
   Strikethrough,
   Table,
@@ -29,6 +33,14 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
@@ -119,12 +131,24 @@ export interface EditorToolbarProps {
   view?: EditorView | null;
   readOnly?: boolean;
   className?: string;
+  onInsertDiagram?: () => void;
 }
+
+const HEADING_OPTIONS = [
+  { level: 0, label: "Paragraph", shortcut: "⌘0", className: "text-sm font-normal" },
+  { level: 1, label: "Heading 1", shortcut: "⌘1", className: "text-base font-bold" },
+  { level: 2, label: "Heading 2", shortcut: "⌘2", className: "text-sm font-semibold" },
+  { level: 3, label: "Heading 3", shortcut: "⌘3", className: "text-sm font-medium" },
+  { level: 4, label: "Heading 4", shortcut: "⌘4", className: "text-xs font-semibold" },
+  { level: 5, label: "Heading 5", shortcut: "⌘5", className: "text-xs font-medium text-muted-foreground" },
+  { level: 6, label: "Heading 6", shortcut: "⌘6", className: "text-xs font-normal text-muted-foreground" },
+] as const;
 
 export function EditorToolbar({
   view,
   readOnly = false,
   className,
+  onInsertDiagram,
 }: EditorToolbarProps) {
   const active = useActiveView();
   const target = view ?? active;
@@ -137,118 +161,177 @@ export function EditorToolbar({
     <TooltipProvider>
       <div
         className={
-          "flex items-center gap-0.5 overflow-x-auto border-b border-border/60 bg-card/60 px-1.5 py-1 " +
+          "@container flex h-10 items-center justify-between gap-1 border-b border-border/60 bg-card/50 px-2 " +
           (className ?? "")
         }
         role="toolbar"
         aria-label="Formatting"
       >
-        <ToolbarButton label="Undo" shortcut="⌘Z" disabled={readOnly} onClick={run(undo)}>
-          <Undo2 />
-        </ToolbarButton>
-        <ToolbarButton label="Redo" shortcut="⇧⌘Z" disabled={readOnly} onClick={run(redo)}>
-          <Redo2 />
-        </ToolbarButton>
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+          <ToolbarButton label="Undo" shortcut="⌘Z" disabled={readOnly} onClick={run(undo)}>
+            <Undo2 />
+          </ToolbarButton>
+          <ToolbarButton label="Redo" shortcut="⇧⌘Z" disabled={readOnly} onClick={run(redo)}>
+            <Redo2 />
+          </ToolbarButton>
 
-        <Separator orientation="vertical" className="mx-1 h-5" />
+          <Separator orientation="vertical" className="mx-1 h-4 shrink-0 bg-border/70" />
 
-        <select
-          aria-label="Heading level"
-          disabled={readOnly || !target}
-          defaultValue="0"
-          onChange={(event) => {
-            if (target) setHeading(target, Number(event.target.value));
-          }}
-          className="h-7 rounded-md border border-input bg-transparent px-1.5 text-xs text-foreground outline-none focus-visible:border-ring disabled:opacity-50"
-        >
-          <option value="0">Paragraph</option>
-          <option value="1">Heading 1</option>
-          <option value="2">Heading 2</option>
-          <option value="3">Heading 3</option>
-          <option value="4">Heading 4</option>
-          <option value="5">Heading 5</option>
-          <option value="6">Heading 6</option>
-        </select>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Heading level"
+                  disabled={readOnly || !target}
+                  className="h-7 shrink-0 gap-1 px-2 text-xs font-medium text-foreground"
+                >
+                  <span>Text</span>
+                  <ChevronDown className="size-3 opacity-60" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="start" className="w-44">
+              {HEADING_OPTIONS.map((item) => (
+                <DropdownMenuItem
+                  key={item.level}
+                  onClick={() => {
+                    if (target) setHeading(target, item.level);
+                  }}
+                  className="flex items-center justify-between"
+                >
+                  <span className={item.className}>{item.label}</span>
+                  <DropdownMenuShortcut>{item.shortcut}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={run(cmdClear)} className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Eraser className="size-3.5" />
+                  <span>Clear formatting</span>
+                </span>
+                <DropdownMenuShortcut>⌘\</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-        <ToolbarButton label="Bold" shortcut="⌘B" disabled={readOnly} onClick={run(cmdBold)}>
-          <Bold />
-        </ToolbarButton>
-        <ToolbarButton label="Italic" shortcut="⌘I" disabled={readOnly} onClick={run(cmdItalic)}>
-          <Italic />
-        </ToolbarButton>
-        <ToolbarButton label="Strikethrough" shortcut="⌥⇧5" disabled={readOnly} onClick={run(cmdStrike)}>
-          <Strikethrough />
-        </ToolbarButton>
-        <ToolbarButton label="Inline code" shortcut="⌘⇧`" disabled={readOnly} onClick={run(cmdInlineCode)}>
-          <Code />
-        </ToolbarButton>
-        <ToolbarButton label="Clear formatting" shortcut="⌘\\" disabled={readOnly} onClick={run(cmdClear)}>
-          <Eraser />
-        </ToolbarButton>
+          <ToolbarButton label="Bold" shortcut="⌘B" disabled={readOnly} onClick={run(cmdBold)}>
+            <Bold />
+          </ToolbarButton>
+          <ToolbarButton label="Italic" shortcut="⌘I" disabled={readOnly} onClick={run(cmdItalic)}>
+            <Italic />
+          </ToolbarButton>
+          <ToolbarButton label="Strikethrough" shortcut="⌥⇧5" disabled={readOnly} onClick={run(cmdStrike)}>
+            <Strikethrough />
+          </ToolbarButton>
+          <ToolbarButton label="Inline code" shortcut="⌘⇧`" disabled={readOnly} onClick={run(cmdInlineCode)}>
+            <Code />
+          </ToolbarButton>
 
-        <Separator orientation="vertical" className="mx-1 h-5" />
+          <Separator orientation="vertical" className="mx-1 h-4 shrink-0 bg-border/70" />
 
-        <ToolbarButton label="Link" shortcut="⌘K" disabled={readOnly} onClick={run(cmdLink)}>
-          <Link />
-        </ToolbarButton>
-        <ToolbarButton label="Image / media" disabled={readOnly} onClick={run(cmdImage)}>
-          <ImageIcon />
-        </ToolbarButton>
-        <ToolbarButton label="Table" disabled={readOnly} onClick={run(cmdTable)}>
-          <Table />
-        </ToolbarButton>
-        <ToolbarButton label="Reference" disabled={readOnly} onClick={run(cmdReference)}>
-          <Bookmark />
-        </ToolbarButton>
-        <ToolbarButton label="Alert" disabled={readOnly} onClick={run(cmdAlert)}>
-          <AlertTriangle />
-        </ToolbarButton>
-        <ToolbarButton label="Symbols" disabled={readOnly} onClick={run(cmdSymbols)}>
-          <span className="text-sm leading-none">&amp;</span>
-        </ToolbarButton>
-        <ToolbarButton label="Emoji" disabled={readOnly} onClick={run(cmdEmoji)}>
-          <Smile />
-        </ToolbarButton>
-        <ToolbarButton label="Date / time" disabled={readOnly} onClick={run(insertDateTime)}>
-          <Calendar />
-        </ToolbarButton>
+          <ToolbarButton label="Bulleted list" disabled={readOnly} onClick={run(cmdBulletList)}>
+            <List />
+          </ToolbarButton>
+          <ToolbarButton label="Numbered list" disabled={readOnly} onClick={run(cmdNumberedList)}>
+            <ListOrdered />
+          </ToolbarButton>
+          <ToolbarButton
+            label="Task list"
+            disabled={readOnly}
+            onClick={run((v) => insertAtCursor(v, "- [ ] "))}
+          >
+            <ListTodo />
+          </ToolbarButton>
+          <ToolbarButton label="Quote" disabled={readOnly} onClick={run(toggleBlockquote)}>
+            <Quote />
+          </ToolbarButton>
+          <ToolbarButton label="Code block" disabled={readOnly} onClick={run(cmdCodeBlock)}>
+            <FileCode2 />
+          </ToolbarButton>
 
-        <Separator orientation="vertical" className="mx-1 h-5" />
+          <Separator orientation="vertical" className="mx-1 h-4 shrink-0 bg-border/70" />
 
-        <ToolbarButton label="Bulleted list" disabled={readOnly} onClick={run(cmdBulletList)}>
-          <List />
-        </ToolbarButton>
-        <ToolbarButton label="Numbered list" disabled={readOnly} onClick={run(cmdNumberedList)}>
-          <ListOrdered />
-        </ToolbarButton>
-        <ToolbarButton
-          label="Task list"
-          disabled={readOnly}
-          onClick={run((v) => insertAtCursor(v, "- [ ] "))}
-        >
-          <ListTodo />
-        </ToolbarButton>
-        <ToolbarButton label="Quote" disabled={readOnly} onClick={run(toggleBlockquote)}>
-          <Quote />
-        </ToolbarButton>
-        <ToolbarButton label="Code block" disabled={readOnly} onClick={run(cmdCodeBlock)}>
-          <Code />
-        </ToolbarButton>
-        <ToolbarButton label="Terminal block" disabled={readOnly} onClick={run(cmdTerminalBlock)}>
-          <Terminal />
-        </ToolbarButton>
-        <ToolbarButton label="Divider" disabled={readOnly} onClick={run(insertHorizontalRule)}>
-          <Minus />
-        </ToolbarButton>
+          <ToolbarButton label="Link" shortcut="⌘K" disabled={readOnly} onClick={run(cmdLink)}>
+            <Link />
+          </ToolbarButton>
 
-        <Separator orientation="vertical" className="mx-1 h-5" />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Insert"
+                  disabled={readOnly}
+                  className="h-7 shrink-0 gap-1 px-2 text-xs font-medium text-foreground"
+                >
+                  <Plus className="size-3.5" />
+                  <span className="hidden @[530px]:inline">Insert</span>
+                  <ChevronDown className="size-3 opacity-60" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="start" className="w-48">
+              <DropdownMenuItem onClick={run(cmdImage)}>
+                <ImageIcon className="size-3.5" />
+                <span>Image / media</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={run(cmdTable)}>
+                <Table className="size-3.5" />
+                <span>Table</span>
+              </DropdownMenuItem>
+              {onInsertDiagram ? (
+                <DropdownMenuItem onClick={onInsertDiagram}>
+                  <Shapes className="size-3.5" />
+                  <span>Diagram</span>
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={run(cmdTerminalBlock)}>
+                <Terminal className="size-3.5" />
+                <span>Terminal block</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={run(insertHorizontalRule)}>
+                <Minus className="size-3.5" />
+                <span>Divider</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={run(cmdAlert)}>
+                <AlertTriangle className="size-3.5" />
+                <span>Alert callout</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={run(cmdReference)}>
+                <Bookmark className="size-3.5" />
+                <span>Reference link</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={run(cmdSymbols)}>
+                <span className="inline-flex size-3.5 items-center justify-center text-xs font-medium">&amp;</span>
+                <span>Symbols</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={run(cmdEmoji)}>
+                <Smile className="size-3.5" />
+                <span>Emoji</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={run(insertDateTime)}>
+                <Calendar className="size-3.5" />
+                <span>Date / time</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
-        <ToolbarButton label="Find" shortcut="⌘F" onClick={run(cmdFind)}>
-          <Search />
-        </ToolbarButton>
-        <ToolbarButton label="Replace" shortcut="⌘H" onClick={run(cmdReplace)}>
-          <Repeat />
-        </ToolbarButton>
+        <div className="flex shrink-0 items-center gap-0.5 border-l border-border/50 pl-1.5">
+          <ToolbarButton label="Find" shortcut="⌘F" onClick={run(cmdFind)}>
+            <Search />
+          </ToolbarButton>
+          <ToolbarButton label="Replace" shortcut="⌘H" onClick={run(cmdReplace)}>
+            <Repeat />
+          </ToolbarButton>
+        </div>
       </div>
     </TooltipProvider>
   );

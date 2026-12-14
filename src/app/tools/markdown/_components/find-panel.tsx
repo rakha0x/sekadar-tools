@@ -119,8 +119,10 @@ function Toggle({ active, label, title, onClick }: ToggleProps) {
       title={title}
       onClick={onClick}
       className={
-        "rounded-md px-1.5 py-0.5 text-[11px] font-medium " +
-        (active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted")
+        "rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-colors " +
+        (active
+          ? "border-primary/30 bg-primary/12 text-foreground"
+          : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")
       }
     >
       {label}
@@ -144,8 +146,7 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
   const [scope, setScope] = useState<FindScope>("all");
   const [advanced, setAdvanced] = useState(false);
   const [docVersion, setDocVersion] = useState(0);
-  const [current, setCurrent] = useState(0);
-  const [internalDocked, setInternalDocked] = useState(false);
+  const [internalDocked, setInternalDocked] = useState(true);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [diff, setDiff] = useState<{ rows: DiffRow[]; count: number } | null>(null);
 
@@ -168,12 +169,28 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
     [find, caseSensitive, wholeWord, regex, findInSelection, selectionRange, scope]
   );
   const queryRef = useRef(query);
-  queryRef.current = query;
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
 
   const matches = useMemo<FindMatch[]>(() => {
+    void docVersion;
     if (!target || !open || !find || !target.dom.isConnected) return [];
     return findAll(target.state.doc.toString(), query);
   }, [target, open, find, query, docVersion]);
+
+  const queryKey = `${find}\0${caseSensitive}\0${wholeWord}\0${regex}\0${findInSelection}\0${selectionRange?.[0] ?? ""}:${selectionRange?.[1] ?? ""}\0${scope}`;
+  const [cursorState, setCursorState] = useState<{ key: string; index: number }>({
+    key: "",
+    index: 0,
+  });
+  const current = cursorState.key === queryKey ? cursorState.index : 0;
+  const setCurrent = useCallback(
+    (index: number) => {
+      setCursorState({ key: queryKey, index });
+    },
+    [queryKey]
+  );
 
   const activeIndex = matches.length
     ? Math.min(Math.max(current, 0), matches.length - 1)
@@ -185,12 +202,11 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
     return { x: Math.min(Math.max(8, x), maxX), y: Math.min(Math.max(8, y), maxY) };
   }, []);
 
-  // Initialise a free-floating position when not docked.
-  useEffect(() => {
-    if (!isDocked && pos === null && typeof window !== "undefined") {
-      setPos(clampPosition(window.innerWidth - PANEL_WIDTH - 16, 84));
-    }
-  }, [isDocked, pos, clampPosition]);
+  const floatingPos =
+    pos ??
+    (typeof window !== "undefined"
+      ? clampPosition(window.innerWidth - PANEL_WIDTH - 16, 156)
+      : { x: 16, y: 156 });
 
   useEffect(() => {
     const onResize = () =>
@@ -198,11 +214,6 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [clampPosition]);
-
-  // Reset the cursor when the query changes.
-  useEffect(() => {
-    setCurrent(0);
-  }, [find, caseSensitive, wholeWord, regex, findInSelection, selectionRange, scope]);
 
   // Refresh matches as the document text changes.
   useEffect(() => {
@@ -268,7 +279,7 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
         effects: EditorView.scrollIntoView(match.from, { y: "center" }),
       });
     },
-    [wrapAround]
+    [wrapAround, setCurrent]
   );
 
   // Respond to workspace find/replace requests (Mod-f, Mod-h, F3, Shift-F3).
@@ -435,7 +446,7 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
 
   const onDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (isDocked) return;
-    const start = pos ?? { x: 0, y: 0 };
+    const start = floatingPos;
     dragRef.current = { dx: event.clientX - start.x, dy: event.clientY - start.y };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -462,14 +473,19 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
       <div
         role="dialog"
         aria-label="Find and replace"
-        style={isDocked ? undefined : { left: pos?.x ?? 16, top: pos?.y ?? 84, width: PANEL_WIDTH }}
+        style={isDocked ? undefined : { left: floatingPos.x, top: floatingPos.y, width: PANEL_WIDTH }}
         className={cn(
-          "fixed z-40 flex flex-col gap-2 rounded-xl border border-border bg-popover p-2.5 text-sm text-popover-foreground shadow-lg",
-          isDocked && "top-16 right-3 w-[360px]"
+          "flex flex-col gap-2 rounded-xl border border-border/80 bg-popover/95 p-3 text-sm text-popover-foreground shadow-xl ring-1 ring-black/5 backdrop-blur-md dark:ring-white/5",
+          isDocked
+            ? "absolute top-12 right-3 z-30 w-[360px] max-w-[calc(100%-1.5rem)]"
+            : "fixed z-40"
         )}
       >
         <div
-          className={cn("flex items-center gap-1", !isDocked && "cursor-move select-none")}
+          className={cn(
+            "flex items-center gap-1 border-b border-border/50 pb-1",
+            !isDocked && "cursor-move select-none"
+          )}
           onPointerDown={onDragStart}
           onPointerMove={onDragMove}
           onPointerUp={onDragEnd}
@@ -513,7 +529,7 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
               className="h-8 pl-7 text-sm"
             />
           </div>
-          <span className="min-w-16 text-right text-[11px] text-muted-foreground">
+          <span className="min-w-16 px-1.5 text-right text-[11px] font-medium text-muted-foreground tabular-nums">
             {find ? (matches.length ? `${activeIndex + 1} of ${matches.length}` : "No results") : ""}
           </span>
           <Button
@@ -596,18 +612,22 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
           </div>
         ) : null}
 
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setPos(clampPosition(window.innerWidth - PANEL_WIDTH - 16, 84))}
-            className="text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            Reset position
-          </button>
-          {find && matches.length === 0 ? (
-            <span className="text-[11px] text-destructive">No matches</span>
-          ) : null}
-        </div>
+        {!isDocked || (find && matches.length === 0) ? (
+          <div className="flex items-center justify-between">
+            {!isDocked ? (
+              <button
+                type="button"
+                onClick={() => setPos(clampPosition(window.innerWidth - PANEL_WIDTH - 16, 156))}
+                className="text-[11px] text-muted-foreground hover:text-foreground"
+              >
+                Reset position
+              </button>
+            ) : <span />}
+            {find && matches.length === 0 ? (
+              <span className="text-[11px] text-destructive">No matches</span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <Dialog open={diff !== null} onOpenChange={(next) => { if (!next) setDiff(null); }}>
@@ -620,16 +640,24 @@ export function FindPanel({ view, docked, onDockedChange }: FindPanelProps) {
               applied.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border/60">
+          <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border/70 bg-muted/20">
             {(diff?.rows ?? []).map((row, index) => (
               <div
                 key={`${row.line}-${index}`}
-                className="border-b border-border/40 px-2 py-1 font-mono text-[11px] last:border-b-0"
+                className="flex items-baseline gap-2 border-b border-border/40 px-3 py-1.5 font-mono text-xs last:border-b-0"
               >
-                <span className="mr-2 text-muted-foreground">{row.line}</span>
-                <span className="text-destructive line-through">{row.before}</span>
-                <span> → </span>
-                <span className="text-emerald-600 dark:text-emerald-400">{row.after}</span>
+                <span className="w-8 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
+                  {row.line}
+                </span>
+                <div className="min-w-0 flex-1 break-all">
+                  <span className="rounded bg-destructive/10 px-1 text-destructive line-through">
+                    {row.before}
+                  </span>
+                  <span className="mx-1.5 text-muted-foreground">→</span>
+                  <span className="rounded bg-emerald-500/10 px-1 text-emerald-600 dark:text-emerald-400">
+                    {row.after}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
